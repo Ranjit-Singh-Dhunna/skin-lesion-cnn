@@ -25,12 +25,12 @@ Dataset links and setup instructions are provided in `data/README.md`.
 ---
 
 ## Repository Structure
-- src/comp472_cnn/ # core source code
-- data/ # datasets (not tracked)
-- configs/ # training configs
-- scripts/ # automation scripts
-- outputs/ # metrics, figures, checkpoints
-- reports/ # LaTeX proposal, progress, final report
+- **`src/comp472_cnn/`** — core source code  
+- **`data/`** — datasets (not tracked)  
+- **`configs/`** — training configurations  
+- **`scripts/`** — automation scripts  
+- **`outputs/`** — metrics, figures, checkpoints  
+- **`reports/`** — LaTeX proposal, progress, final report  
 
 ---
 
