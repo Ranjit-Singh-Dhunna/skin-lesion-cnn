@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Environments
+.venv/
+env/
+venv/
+
+# Data (DO NOT COMMIT)
+data/raw/
+data/processed/
+
+# Experiments & outputs
+experiments/
+outputs/checkpoints/
+outputs/runs/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
