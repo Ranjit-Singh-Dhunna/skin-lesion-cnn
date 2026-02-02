@@ -25,34 +25,31 @@ Dataset links and setup instructions are provided in `data/README.md`.
 ---
 
 ## Repository Structure
-
-src/comp472_cnn/ # core source code
-data/ # datasets (not tracked)
-configs/ # training configs
-scripts/ # automation scripts
-outputs/ # metrics, figures, checkpoints
-reports/ # LaTeX proposal, progress, final report
+- src/comp472_cnn/ # core source code
+- data/ # datasets (not tracked)
+- configs/ # training configs
+- scripts/ # automation scripts
+- outputs/ # metrics, figures, checkpoints
+- reports/ # LaTeX proposal, progress, final report
 
 ---
 
 ## Setup
-
-```bash
+`bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt`
 
 ## Training
-
-python -m comp472_cnn.cli.train \
+`python -m comp472_cnn.cli.train \
   --config configs/isic2017.yaml \
   --model resnet50 \
-  --mode scratch
+  --mode scratch`
 
 ## Evaluation (Pretrained Model)
-python -m comp472_cnn.cli.predict \
+`python -m comp472_cnn.cli.predict \
   --checkpoint outputs/checkpoints/best_model.pt \
-  --data data/sample_test_100
+  --data data/sample_test_100`
 
 ## Authors
 Group X – COMP 472
