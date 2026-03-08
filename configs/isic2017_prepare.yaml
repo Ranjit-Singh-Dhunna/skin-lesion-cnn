@@ -1,0 +1,7 @@
+# ISIC 2017 data preparation
+# Run: python -m comp472_cnn.cli.prepare_isic2017 --config configs/isic2017_prepare.yaml
+dataset: isic2017
+repo_root: .
+raw_dir: data/raw/isic2017
+processed_dir: data/processed/isic2017
+# max_samples: 50   # uncomment to cap samples for smoke tests

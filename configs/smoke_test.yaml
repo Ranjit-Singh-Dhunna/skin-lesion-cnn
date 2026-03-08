@@ -1,0 +1,29 @@
+# Smoke test: fast run for progress report (tiny data, 2 epochs)
+# Run after prepare with max_samples so manifests are small, or use this to override.
+# Example: python -m comp472_cnn.cli.prepare_isic2017 --config configs/isic2017_prepare.yaml
+#          (with max_samples: 100 in isic2017_prepare.yaml for smoke)
+#          python -m comp472_cnn.cli.train --config configs/smoke_test.yaml
+dataset: isic2017
+repo_root: .
+processed_dir: data/processed/isic2017
+output_dir: outputs
+model:
+  name: resnet18
+  num_classes: 3
+  pretrained: true
+  freeze_backbone: true
+training:
+  epochs: 2
+  batch_size: 8
+  lr: 0.001
+  weight_decay: 0.0001
+  scheduler_patience: 1
+  early_stopping_patience: 3
+  use_weighted_loss: true
+  use_weighted_sampler: false
+  val_metric: accuracy
+image_size: 224
+seed: 42
+run_name: smoke_test
+num_workers: 0
+max_samples: 100
