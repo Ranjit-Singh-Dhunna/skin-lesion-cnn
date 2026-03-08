@@ -1,0 +1,200 @@
+\documentclass[10pt, twocolumn, letterpaper]{article}
+\usepackage{cvpr}              % CVPR style file
+\usepackage{times}
+\usepackage{epsfig}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{pgfgantt}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{dblfloatfix}
+\usepackage{placeins}
+\usepackage{cuted}
+\usepackage{float}
+\usepackage{subcaption}
+
+%\cvprfinalcopy
+
+\begin{document}
+
+\title{Skin Lesion Image Classification Using CNNs for Decision-Support Applications}
+
+
+\date{February 2026}
+\maketitle
+
+\section{Problem Statement and Application}
+\vspace{-0.5em}
+Skin cancer is a prevalent medical condition for which early detection significantly improves treatment outcomes \cite{voss2015melanoma}. However, many people delay seeking medical attention due to uncertainty, lack of awareness, or limited access to specialists. 
+
+Skin lesion classification is challenging due to high visual similarity between lesion types, class imbalance, and image quality variability \cite{cassidy2022isicanalysis}. This project evaluates CNN performance under increasing dataset complexity in a decision-support context.
+
+\vspace{-0.5em}
+\section{Image Dataset Selection}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.9}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Statistic} & \textbf{ISIC 2017} & \textbf{HAM10000} & \textbf{DERM12345} \\
+\midrule
+\# Images           & 2,750 & 10,015 & 12,345 \\
+\# Classes          & 3     & 8      & 40 \\
+Class distribution  & 386-1843 & 115-6705 & 4-5275 \\
+Image size          & $\sim$1022$\times$767 & 600$\times$450 & Variable \\
+Image format        & JPEG  & JPEG   & JPEG \\
+\bottomrule
+\end{tabular}
+\vspace{-2mm}
+\caption{Summary of selected dermoscopic skin lesion datasets used in this study.}
+\label{tab:datasets}
+\vspace{-3mm}
+\end{table}
+\vspace{-0.5em}
+
+
+Three publicly available dermoscopic skin lesion datasets were selected from independent sources to represent increasing levels of classification complexity. The ISIC 2017 dataset contains approximately 2,750 RGB images labeled into three diagnostic classes, serving as a low-complexity multiclass baseline \cite{isic2017}. The HAM10000 dataset includes 10,015 RGB images distributed across eight diagnostic categories, introducing moderate complexity through multi-class, fine-grained lesion classification \cite{ham10000}. The DERM12345 dataset further increases task difficulty with 12,345 RGB images spanning 15 main classes and 40 lesion subclasses, along with varying image resolutions, representing a high-complexity classification scenario \cite{derm12345}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{sample_image.png}
+\caption{Representative dermoscopic images from the three datasets used in this study: (a) ISIC 2017, (b) HAM10000, and (c) DERM12345, illustrating increasing visual diversity and diagnostic complexity across lesion categories.}
+\label{fig:sample_image}
+\end{figure}
+\vspace{-0.5em}
+
+
+\section{Possible Methodology}
+\vspace{-0.5em}
+A deep learning pipeline will be implemented using the PyTorch framework. Training will be conducted primarily on local infrastructure (2× NVIDIA RTX 4070 GPUs and an Apple M1 Max MacBook Pro with 64 GB RAM), with cloud GPUs used if needed.
+
+Prior to training, images will undergo dataset-specific preprocessing. Images will be resized to match architecture-specific input sizes (e.g., 224×224 pixels for ResNet-50, VGG-16, and MobileNetV2) as required by their original network designs \cite{he2016resnet, simonyan2015vgg, sandler2018mobilenetv2}. Pixel values will be normalized using channel-wise mean and standard deviation computed from the training split, consistent with standard CNN preprocessing practices \cite{ioffe2015batch, deng2009imagenet}.
+
+Three CNN architectures of varying complexity, namely ResNet-50, VGG-16, and MobileNetV2, will be evaluated \cite{he2016resnet, simonyan2015vgg, ekmekyapar2023mobilenet}. For each dataset, models will be trained from scratch using randomly initialized weights under consistent training conditions. Transfer learning will be implemented by initializing models with ImageNet-pretrained weights, replacing the final classification layer to match the target number of classes, and fine-tuning either the full network or only the final layers depending on convergence behavior and dataset size.
+
+Model performance will be evaluated using accuracy, precision, recall, and F1-score. Accuracy alone can be misleading in the presence of class imbalance, which is common in medical imaging datasets \cite{cassidy2022isicanalysis}. Precision and recall better capture false positive and false negative behavior, while the F1-score provides a balanced summary across classes. Sensitivity to potentially malignant lesions is emphasized due to the decision-support nature of the task. Comparative analysis across datasets and architectures will be conducted, with interpretability examined using Grad-CAM \cite{selvaraju2020gradcam} and t-SNE \cite{vandermaaten2008tsne} to assess feature separability as dataset complexity increases.
+
+\newpage
+\section{Gantt Chart}
+\begin{strip}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{ganttchart}[
+    hgrid,
+    vgrid,
+    x unit=0.65cm,
+    y unit title=0.6cm,
+    y unit chart=0.5cm,
+    time slot format=isodate,
+    title/.append style={fill=blue!20},
+    title label font=\tiny,
+    bar label font=\scriptsize,
+    group label font=\small\bfseries,
+    bar/.append style={fill=blue!50},
+    group/.append style={fill=orange!30},
+    milestone/.append style={fill=red!70},
+    link/.style={->, thick}
+]{2026-01-17}{2026-03-29}
+    
+    % Title headers
+    \gantttitlecalendar{year, month=name, week} \\
+    
+    % PHASE 1: Team Formation
+    \ganttgroup{Team Formation (Deliverable)}{2026-01-17}{2026-01-25} \\
+    \ganttbar{Brainstorm problems}{2026-01-17}{2026-01-20} \\
+    \ganttbar{Find team members}{2026-01-18}{2026-01-23} \\
+    \ganttbar{Submit team details}{2026-01-24}{2026-01-25} \\
+    \ganttmilestone{Team Formation Due}{2026-01-25} \\
+    
+    % PHASE 2: Proposal
+    \ganttgroup{Proposal \& Revised Proposal (Deliverables)}{2026-01-20}{2026-02-08} \\
+    \ganttbar{Research datasets}{2026-01-20}{2026-01-25} \\
+    \ganttbar{Define problem statement}{2026-01-21}{2026-01-24} \\
+    \ganttbar{Select 3 datasets}{2026-01-25}{2026-01-27} \\
+    \ganttbar{Choose CNN architectures}{2026-01-26}{2026-01-28} \\
+    \ganttbar{Draft methodology}{2026-01-27}{2026-01-29} \\
+    \ganttbar{Create Gantt chart}{2026-01-28}{2026-01-30} \\
+    \ganttbar{Write proposal draft}{2026-01-29}{2026-01-31} \\
+    \ganttbar{Review and finalize}{2026-01-31}{2026-02-01} \\
+    \ganttmilestone{Proposal Due}{2026-02-01} \\
+    \ganttbar{Revise based on feedback}{2026-02-02}{2026-02-07} \\
+    \ganttbar{Submit final proposal}{2026-02-08}{2026-02-08} \\
+    \ganttmilestone{Final Proposal Due}{2026-02-08} \\
+    
+    % PHASE 3: Implementation & Progress Report
+    \ganttgroup{Implementation \& Progress Report (Deliverable)}{2026-02-02}{2026-03-01} \\
+    \ganttbar{Setup GitHub repository}{2026-02-02}{2026-02-03} \\
+    \ganttbar{Download \& explore datasets}{2026-02-03}{2026-02-05} \\
+    \ganttbar{Dataset splits (train/val/test)}{2026-02-05}{2026-02-06} \\
+    \ganttbar{Resizing \& format standardization}{2026-02-06}{2026-02-08} \\
+    \ganttbar{Normalization (mean/std)}{2026-02-07}{2026-02-09} \\
+    \ganttbar{Augmentation pipeline}{2026-02-08}{2026-02-10} \\
+    \ganttbar{Implement data loaders}{2026-02-09}{2026-02-12} \\
+    \ganttbar{Setup CNN architectures}{2026-02-11}{2026-02-15} \\
+    \ganttbar{Train from scratch (9 models)}{2026-02-15}{2026-02-24} \\
+    \ganttmilestone{From-scratch Training Complete}{2026-02-24} \\
+    \ganttbar{Train transfer learning models (2 models)}{2026-02-23}{2026-02-26} \\
+    \ganttmilestone{Transfer Learning Complete}{2026-02-26} \\
+    \ganttbar{Compute metrics (Acc/Prec/Rec/F1)}{2026-02-25}{2026-02-27} \\
+    \ganttbar{Write progress report}{2026-02-26}{2026-02-28} \\
+    \ganttbar{Review progress report}{2026-02-28}{2026-03-01} \\
+    \ganttmilestone{Progress Report Due}{2026-03-01} \\
+    
+    % PHASE 4: Optimization & Final Work
+    \ganttgroup{Optimization \& Final Report/Package Prep}{2026-03-01}{2026-03-29} \\
+    \ganttbar{Hyperparameter tuning}{2026-03-01}{2026-03-10} \\
+    \ganttbar{Test learning rates}{2026-03-01}{2026-03-04} \\
+    \ganttbar{Test batch sizes}{2026-03-04}{2026-03-07} \\
+    \ganttbar{Test loss functions}{2026-03-07}{2026-03-10} \\
+    \ganttbar{Final model training}{2026-03-10}{2026-03-15} \\
+    \ganttbar{TSNE or Grad-CAM (\u22654 models)}{2026-03-13}{2026-03-16} \\
+    \ganttbar{Comprehensive evaluation}{2026-03-15}{2026-03-18} \\
+    \ganttbar{Statistical analysis}{2026-03-17}{2026-03-19} \\
+    
+    % PHASE 5: Final Deliverables
+    \ganttgroup{Final Report + Presentation + GitHub (Deliverables)}{2026-03-18}{2026-03-29} \\
+    \ganttbar{Write final report draft}{2026-03-18}{2026-03-23} \\
+    \ganttbar{Create presentation slides}{2026-03-21}{2026-03-24} \\
+    \ganttbar{Record video presentation}{2026-03-24}{2026-03-26} \\
+    \ganttbar{Prepare sample test dataset}{2026-03-23}{2026-03-25} \\
+    \ganttbar{Finalize GitHub repository}{2026-03-24}{2026-03-27} \\
+    \ganttbar{Write README \& instructions}{2026-03-26}{2026-03-27} \\
+    \ganttbar{Review all deliverables}{2026-03-27}{2026-03-28} \\
+    \ganttbar{Submit final package}{2026-03-28}{2026-03-29} \\
+    \ganttmilestone{Final Submission Due}{2026-03-29} \\
+    
+\end{ganttchart}%
+}
+\label{fig:gantt}
+\end{strip}
+
+\FloatBarrier
+
+\section*{Key Milestones}
+\begin{itemize}
+    \item \textbf{January 25, 2026:} Team Formation Deadline
+    \item \textbf{February 1, 2026:} Proposal Submission (10\% of project grade)
+    \item \textbf{February 8, 2026:} Revised Proposal Deadline
+    \item \textbf{March 1, 2026:} Progress Report (20\% of project grade)
+    \item \textbf{March 29, 2026:} Final Submission - Report (40\%), Presentation (15\%), GitHub (15\%)
+\end{itemize}
+
+\section*{Deliverables Breakdown}
+\begin{itemize}
+    \item \textbf{Models to Train:} 9 from scratch (3 datasets × 3 CNNs) + 2 with transfer learning = 11 total
+    \item \textbf{Datasets Required:} 3 different datasets with varying complexity (<50K images each)
+    \item \textbf{Evaluation Metrics:} Accuracy, Precision, Recall, F1-score (reported during progress \& final)
+    \item \textbf{Optimization:} At least 1 model with hyperparameter tuning (learning rate, batch size, or loss function)
+    \item \textbf{Visualizations:} TSNE or Grad-CAM for at least 4 trained models (required)
+\end{itemize}
+
+\newpage
+{\small
+\bibliographystyle{ieee_fullname}
+\bibliography{references}
+}
+\end{document}
