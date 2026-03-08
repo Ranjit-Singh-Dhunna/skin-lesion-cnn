@@ -17,12 +17,22 @@ data/processed/
 experiments/
 outputs/checkpoints/
 outputs/runs/
+outputs/*.pt
+outputs/*.pth
+outputs/*.ckpt
+outputs/*.onnx
+outputs/*.png
+outputs/*.jpg
+outputs/*.jpeg
+outputs/*.csv
+outputs/*.json
 
 # Jupyter
 .ipynb_checkpoints/
 
 # OS
 .DS_Store
+Thumbs.db
 
 # Logs
 *.log
