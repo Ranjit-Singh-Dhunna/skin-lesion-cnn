@@ -1,0 +1,8 @@
+# Use this before smoke_test.yaml to build small manifests for fast runs
+# Run: python -m comp472_cnn.cli.prepare_isic2017 --config configs/smoke_prepare.yaml
+# Then: python -m comp472_cnn.cli.train --config configs/smoke_test.yaml
+dataset: isic2017
+repo_root: .
+raw_dir: data/raw/isic2017
+processed_dir: data/processed/isic2017
+max_samples: 100
