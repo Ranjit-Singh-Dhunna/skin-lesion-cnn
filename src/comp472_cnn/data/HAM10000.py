@@ -23,7 +23,7 @@ def _resolve_image_path(
     Resolve repo-relative path for a HAM10000 image. 
     Tries a flattened 'images' folder first, then typical subfolders like HAM10000_images_part_1.
     """
-    possible_subdirs = ["images", "HAM10000_images_part_1", "HAM10000_images_part_2", ""]
+    possible_subdirs = ["processed_images_dataset/processed_images", "images", "HAM10000_images_part_1", "HAM10000_images_part_2", ""]
     
     for subdir in possible_subdirs:
         rel_path = f"{raw_dir_rel}/{subdir}/{image_id}.jpg".replace("//", "/")
