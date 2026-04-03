@@ -1,10 +1,10 @@
-# MobileNet V3 Small from scratch on HAM10000
+# MobileNetV2 from scratch on HAM10000
 dataset: ham10000
 repo_root: .
 processed_dir: data/processed/ham10000
 output_dir: outputs
 model:
-  name: mobilenet_v3_small
+  name: mobilenet_v2
   num_classes: 7
   pretrained: false
   freeze_backbone: false
@@ -20,5 +20,5 @@ training:
   val_metric: accuracy
 image_size: 224
 seed: 42
-run_name: ham10000_mobilenet_scratch
+run_name: ham10000_mobilenetv2_scratch
 num_workers: 0
