@@ -17,4 +17,4 @@ split_column: split
 val_size: 0.15
 
 # Debugging / smoke test
-max_samples: 100
+# max_samples: 100
