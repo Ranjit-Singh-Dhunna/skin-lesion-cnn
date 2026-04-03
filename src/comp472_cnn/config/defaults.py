@@ -11,6 +11,14 @@ def get_default_config() -> dict:
         "raw_dir": "data/raw/isic2017",
         "processed_dir": "data/processed/isic2017",
         "output_dir": "outputs",
+
+        #for derm12345 dataset
+        "metadata_file": None,
+        "image_id_column": None,
+        "label_column": None,
+        "split_column": None,
+        "val_size": 0.15,
+
         "model": {
             "name": "resnet18",
             "num_classes": 3,

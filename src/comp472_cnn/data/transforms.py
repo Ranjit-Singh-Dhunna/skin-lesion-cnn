@@ -1,4 +1,4 @@
-"""Train and validation image transforms for ISIC 2017."""
+"""Train and validation image transforms for skin lesion datasets."""
 
 import torchvision.transforms as T
 

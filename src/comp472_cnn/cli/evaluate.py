@@ -4,11 +4,13 @@ import argparse
 from pathlib import Path
 
 import torch
+import pandas as pd
 
 from sklearn.metrics import classification_report
 
 from comp472_cnn.config.defaults import get_default_config, merge_config
-from comp472_cnn.data.isic2017 import CLASS_NAMES, get_isic2017_dataloaders
+from comp472_cnn.data.isic2017 import CLASS_NAMES as ISIC_CLASS_NAMES, get_isic2017_dataloaders
+from comp472_cnn.data.derm12345 import get_derm12345_dataloaders
 from comp472_cnn.eval.metrics import compute_confusion_matrix, compute_metrics
 from comp472_cnn.eval.plots import plot_confusion_matrix
 from comp472_cnn.models.factory import create_model
@@ -16,7 +18,7 @@ from comp472_cnn.utils.io import load_config, save_json
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Evaluate checkpoint on ISIC 2017 val set.")
+    parser = argparse.ArgumentParser(description="Evaluate checkpoint on the configured validation set.")    
     parser.add_argument("--config", required=True, help="Path to YAML config")
     parser.add_argument("--checkpoint", required=True, help="Path to best_model.pt")
     parser.add_argument("--output-dir", default=None, help="Where to save metrics/plots (default: same as checkpoint dir)")
@@ -34,13 +36,33 @@ def main():
     if "config" in ckpt:
         cfg = ckpt["config"]
 
-    loaders = get_isic2017_dataloaders(cfg)
+    dataset_name = cfg.get("dataset", "isic2017")
+
+    if dataset_name == "isic2017":
+        loaders = get_isic2017_dataloaders(cfg)
+        class_names = ISIC_CLASS_NAMES
+    elif dataset_name == "derm12345":
+        loaders = get_derm12345_dataloaders(cfg)
+
+        repo_root = Path(cfg.get("repo_root", ".")).resolve()
+        processed_dir = Path(cfg["processed_dir"])
+        if not processed_dir.is_absolute():
+            processed_dir = repo_root / processed_dir
+
+        manifest = pd.read_csv(processed_dir / "manifest_train.csv")
+        class_names = sorted(manifest["label_name"].unique().tolist())
+    else:
+        raise ValueError(f"Unsupported dataset: {dataset_name}")
+
+    num_classes = cfg["model"].get("num_classes", len(class_names))
+
     model = create_model(
         name=cfg["model"]["name"],
-        num_classes=cfg["model"].get("num_classes", 3),
+        num_classes=num_classes,
         pretrained=False,
         freeze_backbone=False,
     )
+
     model.load_state_dict(ckpt["model_state_dict"])
     model.to(device)
     model.eval()
@@ -56,14 +78,14 @@ def main():
     y_pred = all_preds
     y_true = all_labels
 
-    metrics = compute_metrics(y_true, y_pred, CLASS_NAMES)
+    metrics = compute_metrics(y_true, y_pred, class_names)
     output_dir.mkdir(parents=True, exist_ok=True)
     metrics_serializable = {k: v for k, v in metrics.items() if k != "classification_report"}
     save_json(metrics_serializable, str(output_dir / "metrics.json"))
-    cm, _ = compute_confusion_matrix(y_true, y_pred, CLASS_NAMES)
-    plot_confusion_matrix(cm, CLASS_NAMES, str(output_dir / "confusion_matrix.png"))
+    cm, _ = compute_confusion_matrix(y_true, y_pred, class_names)
+    plot_confusion_matrix(cm, class_names, str(output_dir / "confusion_matrix.png"))
 
-    report_str = classification_report(y_true, y_pred, target_names=CLASS_NAMES, zero_division=0)
+    report_str = classification_report(y_true, y_pred, target_names=class_names, zero_division=0)
     with open(output_dir / "classification_report.txt", "w") as f:
         f.write(report_str)
         f.write(f"\nAccuracy: {metrics['accuracy']}\n")

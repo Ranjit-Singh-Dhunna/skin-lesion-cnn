@@ -1,0 +1,20 @@
+# DERM12345 data preparation
+# Run: python -m comp472_cnn.cli.prepare_* --config configs/derm12345_prepare.yaml
+
+dataset: derm12345
+
+# Paths
+raw_dir: data/derm12345
+processed_dir: data/processed/derm12345
+
+# Metadata (from supplemental CSV)
+metadata_file: supplements/derm12345_supplemental.csv
+image_id_column: isic_id
+label_column: label
+split_column: split
+
+# Split config
+val_size: 0.15
+
+# Debugging / smoke test
+# max_samples: 100

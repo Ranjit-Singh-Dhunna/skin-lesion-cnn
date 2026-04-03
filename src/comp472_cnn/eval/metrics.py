@@ -23,8 +23,15 @@ def compute_metrics(y_true, y_pred, class_names):
     recall_weighted = recall_score(y_true, y_pred, average="weighted", zero_division=0)
     f1_weighted = f1_score(y_true, y_pred, average="weighted", zero_division=0)
 
+    labels = list(range(len(class_names)))
+
     report = classification_report(
-        y_true, y_pred, target_names=class_names, output_dict=True, zero_division=0
+        y_true,
+        y_pred,
+        labels=labels,
+        target_names=class_names,
+        output_dict=True,
+        zero_division=0,
     )
 
     return {
@@ -41,5 +48,8 @@ def compute_metrics(y_true, y_pred, class_names):
 
 def compute_confusion_matrix(y_true, y_pred, class_names):
     """Return (cm array, class_names)."""
-    cm = confusion_matrix(y_true, y_pred)
+
+    labels = list(range(len(class_names))) 
+    
+    cm = confusion_matrix(y_true, y_pred, labels=labels)  
     return cm, class_names

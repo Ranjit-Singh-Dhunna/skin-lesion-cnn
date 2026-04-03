@@ -1,0 +1,24 @@
+# MobileNetV2 from scratch on DERM12345
+dataset: derm12345
+repo_root: .
+processed_dir: data/processed/derm12345
+output_dir: outputs
+model:
+  name: mobilenet_v2
+  num_classes: 40
+  pretrained: false
+  freeze_backbone: false
+training:
+  epochs: 25
+  batch_size: 32
+  lr: 0.0005
+  weight_decay: 0.0001
+  scheduler_patience: 5
+  early_stopping_patience: 10
+  use_weighted_loss: true
+  use_weighted_sampler: false
+  val_metric: accuracy
+image_size: 224
+seed: 42
+run_name: derm12345_mobilenetv2_scratch
+num_workers: 0
