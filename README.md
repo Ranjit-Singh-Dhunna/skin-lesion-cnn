@@ -12,7 +12,7 @@ architectures trained from scratch and via transfer learning.
 ---
 
 ## Models
-- ResNet-50
+- ResNet-18
 - VGG-16
 - MobileNetV2
 
@@ -35,16 +35,13 @@ Dataset links and setup instructions are provided in `data/README.md`.
 ---
 
 ## Setup
-`bash
-python -m venv .venv
+`python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt`
 
 ## Training
-`python -m comp472_cnn.cli.train \
-  --config configs/isic2017.yaml \
-  --model resnet50 \
-  --mode scratch`
+`export PYTHONPATH=src && python -m comp472_cnn.cli.train \
+  --config configs/isic2017_resnet18_scratch.yaml  `
 
 ## Evaluation (Pretrained Model)
 `python -m comp472_cnn.cli.predict \
