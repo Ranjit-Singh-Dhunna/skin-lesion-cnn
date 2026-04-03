@@ -18,7 +18,9 @@ experiments/
 outputs/checkpoints/
 outputs/runs/
 outputs/*.pt
+*.pt
 outputs/*.pth
+*.pth
 outputs/*.ckpt
 outputs/*.onnx
 outputs/*.png
@@ -36,10 +38,6 @@ Thumbs.db
 
 # Logs
 *.log
-
-#outputs/
-*.pt
-*.pth
 
 # IDE
 .vscode/
