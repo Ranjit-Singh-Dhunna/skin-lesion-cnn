@@ -1,0 +1,7 @@
+# HAM10000 data preparation
+# Run: python -m comp472_cnn.cli.prepare_ham10000 --config configs/ham10000_prepare.yaml
+dataset: ham10000
+repo_root: .
+raw_dir: data/raw/ham10000
+processed_dir: data/processed/ham10000
+# max_samples: 50   # uncomment to cap samples for smoke tests
