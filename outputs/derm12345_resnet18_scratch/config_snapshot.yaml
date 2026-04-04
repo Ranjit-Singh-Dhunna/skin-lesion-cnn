@@ -1,0 +1,30 @@
+dataset: derm12345
+repo_root: .
+raw_dir: data/raw/isic2017
+processed_dir: data/processed/derm12345
+output_dir: outputs
+metadata_file: null
+image_id_column: null
+label_column: null
+split_column: null
+val_size: 0.15
+model:
+  name: resnet18
+  num_classes: 40
+  pretrained: false
+  freeze_backbone: false
+training:
+  epochs: 25
+  batch_size: 32
+  lr: 0.0005
+  weight_decay: 0.0001
+  scheduler_patience: 5
+  early_stopping_patience: 10
+  use_weighted_loss: true
+  use_weighted_sampler: false
+  val_metric: accuracy
+image_size: 224
+seed: 42
+run_name: derm12345_resnet18_scratch
+max_samples: null
+num_workers: 0

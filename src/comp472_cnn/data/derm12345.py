@@ -10,111 +10,140 @@ from torch.utils.data import Dataset, WeightedRandomSampler
 from comp472_cnn.utils.io import ensure_dir, save_json
 
 
+def _resolve_image_path(
+    image_id: str,
+    split: str,
+    raw_dir: Path,
+    raw_dir_rel: str,
+    repo_root: Path,
+) -> str | None:
+    """
+    Resolve repo-relative path for a DERM12345 image.
+    Tries split-based layout first (images/{split}/*.jpg), then flat (images/*.jpg).
+    Returns repo-relative path string, or None if not found.
+    """
+    # Split-based: images/train/*.jpg or images/test/*.jpg
+    split_rel = f"{raw_dir_rel}/images/{split}/{image_id}.jpg"
+    if (repo_root / split_rel).exists():
+        return split_rel
+    # Flat: images/*.jpg
+    flat_rel = f"{raw_dir_rel}/images/{image_id}.jpg"
+    if (repo_root / flat_rel).exists():
+        return flat_rel
+    return None
+
+
+def _extract_archives(raw_dir: Path) -> None:
+    """
+    Extract DERM12345 zip archives into images/train/ and images/test/, flattening
+    the per-class subdirectory (e.g. ha/DERM_xxx.jpg -> images/train/DERM_xxx.jpg).
+    Skips a target directory that already contains .jpg files (idempotent).
+    """
+    import zipfile
+
+    archives_dir = raw_dir / "archives"
+    train_dir = raw_dir / "images" / "train"
+    test_dir = raw_dir / "images" / "test"
+
+    def _extract_to(zip_paths: list, target_dir: Path) -> None:
+        if target_dir.exists() and next(target_dir.glob("*.jpg"), None) is not None:
+            print(f"  Skipping extraction: {target_dir} already contains images.")
+            return
+        target_dir.mkdir(parents=True, exist_ok=True)
+        for zip_path in zip_paths:
+            zip_path = Path(zip_path)
+            if not zip_path.exists():
+                raise FileNotFoundError(f"Archive not found: {zip_path}")
+            print(f"  Extracting {zip_path.name} -> {target_dir} ...")
+            with zipfile.ZipFile(zip_path) as z:
+                for member in z.infolist():
+                    if not member.filename.endswith(".jpg"):
+                        continue
+                    fname = Path(member.filename).name
+                    with z.open(member) as src, open(target_dir / fname, "wb") as dst:
+                        dst.write(src.read())
+
+    _extract_to(
+        [archives_dir / "derm12345_train_part_1.zip", archives_dir / "derm12345_train_part_2.zip"],
+        train_dir,
+    )
+    _extract_to([archives_dir / "derm12345_test.zip"], test_dir)
+
+
 def prepare_derm12345(cfg: dict) -> None:
     """
-    Prepare DERM12345 manifests using derm12345_supplemental.csv.
-
-    Expected raw_dir structure:
-        raw_dir/
-            images/
-                ISIC_XXXXXXX.jpg
-                ...
-            derm12345_supplemental.csv
-
-    Uses the provided split column:
-        - train rows -> split into train/val
-        - test rows  -> kept as test
-
-    Writes:
-        manifest_train.csv
-        manifest_val.csv
-        manifest_test.csv
-        class_distribution.json
-        split_summary.json
-        label_map.json
+    Read raw DERM12345 CSVs, validate image paths, write manifests and summaries.
+    Extracts zip archives into images/train/ and images/test/ if not already done.
+    Manifest paths are repo-relative. Tries split-based (images/{split}/*.jpg) and
+    flat (images/*.jpg) layouts; only .jpg files are used.
+    Optional max_samples caps each split for smoke tests.
     """
     repo_root = Path(cfg.get("repo_root", ".")).resolve()
-
     raw_dir = Path(cfg["raw_dir"])
     if not raw_dir.is_absolute():
         raw_dir = repo_root / raw_dir
     raw_dir_rel = cfg["raw_dir"].rstrip("/")
-
     processed_dir = Path(cfg["processed_dir"])
     if not processed_dir.is_absolute():
         processed_dir = repo_root / processed_dir
-
-    csv_name = cfg.get("metadata_file", "derm12345_supplemental.csv")
-    csv_path = raw_dir / csv_name
-
     val_size = cfg.get("val_size", 0.15)
     seed = cfg.get("seed", 42)
-    label_col = cfg.get("label_column", "label")
-    image_id_col = cfg.get("image_id_column", "isic_id")
-    split_col = cfg.get("split_column", "split")
     max_samples = cfg.get("max_samples")
 
-    df = pd.read_csv(csv_path)
+    _extract_archives(raw_dir)
 
-    required_cols = [image_id_col, label_col, split_col]
-    missing = [c for c in required_cols if c not in df.columns]
-    if missing:
-        raise ValueError(f"Missing required columns in {csv_name}: {missing}")
+    labels_dir = raw_dir / "labels"
+    train_csv = labels_dir / "derm12345_metadata_train.csv"
+    test_csv = labels_dir / "derm12345_metadata_test.csv"
 
-    # Keep only rows whose image file exists
-    def build_image_path_rel(image_id: str) -> str:
-        return f"{raw_dir_rel}/images/{image_id}.jpg"
+    def build_manifest(csv_path: Path, split: str):
+        df = pd.read_csv(csv_path)
+        rows = []
+        skipped = 0
+        for _, row in df.iterrows():
+            image_id = str(row["image_id"]).strip()
+            label_name = str(row["label"]).strip()
+            image_path_rel = _resolve_image_path(
+                image_id, split, raw_dir, raw_dir_rel, repo_root
+            )
+            if image_path_rel is None:
+                skipped += 1
+                continue
+            rows.append({
+                "image_id": image_id,
+                "image_path": image_path_rel,
+                "label_name": label_name,
+            })
+        return pd.DataFrame(rows), skipped
 
-    rows = []
-    missing_images = 0
+    ensure_dir(processed_dir)
+    manifest_train_full, skip_train = build_manifest(train_csv, "train")
+    manifest_test, skip_test = build_manifest(test_csv, "test")
+    missing_images = skip_train + skip_test
 
-    for _, row in df.iterrows():
-        image_id = str(row[image_id_col]).strip()
-        label_name = str(row[label_col]).strip()
-        split_name = str(row[split_col]).strip().lower()
-
-        image_path_rel = build_image_path_rel(image_id)
-        image_path_abs = repo_root / image_path_rel
-
-        if not image_path_abs.exists():
-            missing_images += 1
-            continue
-
-        rows.append({
-            "image_id": image_id,
-            "image_path": image_path_rel,
-            "label_name": label_name,
-            "original_split": split_name,
-        })
-
-    df_clean = pd.DataFrame(rows)
-
-    if df_clean.empty:
-        raise ValueError("No valid rows found after checking image paths.")
+    if manifest_train_full.empty:
+        raise ValueError("No valid training rows found after checking image paths.")
+    if manifest_test.empty:
+        print("Warning: no test rows found in metadata CSVs.")
 
     # Build label mapping from all available classes
-    class_names = sorted(df_clean["label_name"].unique())
+    all_label_names = pd.concat(
+        [manifest_train_full["label_name"], manifest_test["label_name"]]
+    ).unique()
+    class_names = sorted(all_label_names)
     label_to_idx = {name: i for i, name in enumerate(class_names)}
     idx_to_label = {i: name for name, i in label_to_idx.items()}
 
-    df_clean["label"] = df_clean["label_name"].map(label_to_idx)
-
-    # Separate provided train / test
-    df_train_full = df_clean[df_clean["original_split"] == "train"].copy()
-    df_test = df_clean[df_clean["original_split"] == "test"].copy()
-
-    if df_train_full.empty:
-        raise ValueError("No training rows found in supplemental CSV.")
-    if df_test.empty:
-        print("Warning: no test rows found in supplemental CSV.")
+    manifest_train_full["label"] = manifest_train_full["label_name"].map(label_to_idx)
+    manifest_test["label"] = manifest_test["label_name"].map(label_to_idx)
 
     # Create validation split from training only
     from sklearn.model_selection import train_test_split
 
     train_df, val_df = train_test_split(
-        df_train_full,
+        manifest_train_full,
         test_size=val_size,
-        stratify=df_train_full["label"],
+        stratify=manifest_train_full["label"],
         random_state=seed,
     )
 
@@ -138,19 +167,15 @@ def prepare_derm12345(cfg: dict) -> None:
 
     train_df = maybe_cap(train_df)
     val_df = maybe_cap(val_df)
-    df_test = maybe_cap(df_test)
-
-    # Save manifests
-    ensure_dir(processed_dir)
+    df_test = maybe_cap(manifest_test)
 
     manifest_cols = ["image_id", "image_path", "label", "label_name"]
     train_df[manifest_cols].to_csv(processed_dir / "manifest_train.csv", index=False)
     val_df[manifest_cols].to_csv(processed_dir / "manifest_val.csv", index=False)
     df_test[manifest_cols].to_csv(processed_dir / "manifest_test.csv", index=False)
 
-    # Save summaries
-    def class_counts(df_split: pd.DataFrame) -> dict:
-        return df_split["label_name"].value_counts().sort_index().to_dict()
+    def class_counts(manifest: pd.DataFrame) -> dict:
+        return manifest["label_name"].value_counts().sort_index().to_dict()
 
     class_distribution = {
         "train": class_counts(train_df),
@@ -166,9 +191,6 @@ def prepare_derm12345(cfg: dict) -> None:
         "num_classes": len(class_names),
         "class_names": class_names,
         "missing_images_skipped": missing_images,
-        "label_column": label_col,
-        "image_id_column": image_id_col,
-        "split_column": split_col,
         "val_size": val_size,
     }
     save_json(split_summary, str(processed_dir / "split_summary.json"))
@@ -190,7 +212,7 @@ def prepare_derm12345(cfg: dict) -> None:
 
 
 class DERM12345Dataset(Dataset):
-    """Dataset that reads from manifest CSV; image_path is repo-relative."""
+    """Dataset that reads from manifest CSV; image_path in manifest is repo-relative."""
 
     def __init__(self, manifest_path: str, transform=None, root_dir: str = "."):
         self.manifest = pd.read_csv(manifest_path)
@@ -205,18 +227,18 @@ class DERM12345Dataset(Dataset):
         image_path = self.root_dir / row["image_path"]
         image = Image.open(image_path).convert("RGB")
         label = int(row["label"])
-
         if self.transform:
             image = self.transform(image)
-
         return image, label
 
 
 def get_derm12345_dataloaders(cfg: dict):
     """
-    Build train/val/test DataLoaders.
-    Supports optional weighted sampler on the training loader.
+    Build train/val/test DataLoaders. Uses weighted loss by default; optional
+    use_weighted_sampler for oversampling minority classes in the train loader.
     """
+    import torch  # avoid circular import at top
+
     from comp472_cnn.data.transforms import get_train_transforms, get_val_transforms
 
     repo_root = str(Path(cfg.get("repo_root", ".")).resolve())
@@ -225,7 +247,7 @@ def get_derm12345_dataloaders(cfg: dict):
         processed_dir = Path(repo_root) / processed_dir
 
     train_tf = get_train_transforms(cfg)
-    eval_tf = get_val_transforms(cfg)
+    val_tf = get_val_transforms(cfg)
 
     train_ds = DERM12345Dataset(
         str(processed_dir / "manifest_train.csv"),
@@ -234,19 +256,19 @@ def get_derm12345_dataloaders(cfg: dict):
     )
     val_ds = DERM12345Dataset(
         str(processed_dir / "manifest_val.csv"),
-        transform=eval_tf,
+        transform=val_tf,
         root_dir=repo_root,
     )
     test_ds = DERM12345Dataset(
         str(processed_dir / "manifest_test.csv"),
-        transform=eval_tf,
+        transform=val_tf,
         root_dir=repo_root,
     )
 
     batch_size = cfg.get("training", {}).get("batch_size", 32)
     num_workers = cfg.get("num_workers", 0)
     use_weighted_sampler = cfg.get("training", {}).get("use_weighted_sampler", False)
-
+    # Apple Silicon MPS: pin_memory=False to avoid MPS warnings
     pin_memory = not (
         getattr(torch.backends, "mps", None) is not None
         and torch.backends.mps.is_available()
@@ -255,13 +277,11 @@ def get_derm12345_dataloaders(cfg: dict):
     train_sampler = None
     if use_weighted_sampler:
         labels = train_ds.manifest["label"].values
-        class_counts = pd.Series(labels).value_counts()
         num_classes = train_ds.manifest["label"].nunique()
-
+        class_counts = pd.Series(labels).value_counts()
         weight_by_class = {}
         for c in range(num_classes):
             weight_by_class[c] = 1.0 / class_counts[c] if c in class_counts.index else 1.0
-
         sample_weights = torch.tensor(
             [weight_by_class[l] for l in labels], dtype=torch.float
         )
