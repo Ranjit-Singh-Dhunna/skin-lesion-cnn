@@ -19,13 +19,9 @@ class Trainer:
         self.val_loader = val_loader
         self.cfg = cfg
         self.class_names = class_names or ["melanoma", "seborrheic_keratosis", "nevus"]
-        self.device = torch.device(
-            "cuda"
-            if torch.cuda.is_available()
-            else "mps"
-            if torch.backends.mps.is_available()
-            else "cpu"
-        )
+        #self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = torch.device("cuda") if torch.cuda.is_available() else torch.device("mps") if torch.mps.is_available() else torch.device("cpu") # prefer MPS over CPU
+        self.model.to(self.device)
         self.model.to(self.device)
 
         training = cfg.get("training", {})
