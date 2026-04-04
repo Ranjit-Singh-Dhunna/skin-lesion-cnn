@@ -1,4 +1,4 @@
-"""CLI: evaluate a trained checkpoint on validation set."""
+"""CLI: evaluate a trained checkpoint on the configured validation set."""
 
 import argparse
 from pathlib import Path
@@ -8,11 +8,25 @@ import torch
 from sklearn.metrics import classification_report
 
 from comp472_cnn.config.defaults import get_default_config, merge_config
-from comp472_cnn.data.isic2017 import CLASS_NAMES, get_isic2017_dataloaders
 from comp472_cnn.eval.metrics import compute_confusion_matrix, compute_metrics
 from comp472_cnn.eval.plots import plot_confusion_matrix
 from comp472_cnn.models.factory import create_model
 from comp472_cnn.utils.io import load_config, save_json
+
+
+def get_dataset_components(dataset_name: str):
+    """Return dataloaders builder and class names for the configured dataset."""
+    if dataset_name == "isic2017":
+        from comp472_cnn.data.isic2017 import CLASS_NAMES, get_isic2017_dataloaders
+
+        return CLASS_NAMES, get_isic2017_dataloaders
+
+    if dataset_name == "ham10000":
+        from comp472_cnn.data.ham10000 import CLASS_NAMES, get_ham10000_dataloaders
+
+        return CLASS_NAMES, get_ham10000_dataloaders
+
+    raise ValueError(f"Unsupported dataset: {dataset_name}")
 
 
 def main():
@@ -25,7 +39,13 @@ def main():
     ckpt_path = Path(args.checkpoint)
     output_dir = Path(args.output_dir) if args.output_dir else ckpt_path.parent
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device(
+        "cuda"
+        if torch.cuda.is_available()
+        else "mps"
+        if torch.backends.mps.is_available()
+        else "cpu"
+    )
     try:
         ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
     except TypeError:
@@ -34,10 +54,11 @@ def main():
     if "config" in ckpt:
         cfg = ckpt["config"]
 
-    loaders = get_isic2017_dataloaders(cfg)
+    class_names, dataloader_builder = get_dataset_components(cfg["dataset"])
+    loaders = dataloader_builder(cfg)
     model = create_model(
         name=cfg["model"]["name"],
-        num_classes=cfg["model"].get("num_classes", 3),
+        num_classes=cfg["model"].get("num_classes", len(class_names)),
         pretrained=False,
         freeze_backbone=False,
     )
@@ -56,14 +77,14 @@ def main():
     y_pred = all_preds
     y_true = all_labels
 
-    metrics = compute_metrics(y_true, y_pred, CLASS_NAMES)
+    metrics = compute_metrics(y_true, y_pred, class_names)
     output_dir.mkdir(parents=True, exist_ok=True)
     metrics_serializable = {k: v for k, v in metrics.items() if k != "classification_report"}
     save_json(metrics_serializable, str(output_dir / "metrics.json"))
-    cm, _ = compute_confusion_matrix(y_true, y_pred, CLASS_NAMES)
-    plot_confusion_matrix(cm, CLASS_NAMES, str(output_dir / "confusion_matrix.png"))
+    cm, _ = compute_confusion_matrix(y_true, y_pred, class_names)
+    plot_confusion_matrix(cm, class_names, str(output_dir / "confusion_matrix.png"))
 
-    report_str = classification_report(y_true, y_pred, target_names=CLASS_NAMES, zero_division=0)
+    report_str = classification_report(y_true, y_pred, target_names=class_names, zero_division=0)
     with open(output_dir / "classification_report.txt", "w") as f:
         f.write(report_str)
         f.write(f"\nAccuracy: {metrics['accuracy']}\n")

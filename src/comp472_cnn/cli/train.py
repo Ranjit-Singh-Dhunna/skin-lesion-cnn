@@ -1,4 +1,4 @@
-"""CLI: train model on ISIC 2017."""
+"""CLI: train a configured model on the selected dataset."""
 
 import argparse
 from pathlib import Path
@@ -7,11 +7,25 @@ import pandas as pd
 import torch
 
 from comp472_cnn.config.defaults import get_default_config, merge_config
-from comp472_cnn.data.isic2017 import CLASS_NAMES, get_isic2017_dataloaders
 from comp472_cnn.models.factory import create_model
 from comp472_cnn.train.trainer import Trainer
 from comp472_cnn.utils.io import load_config
 from comp472_cnn.utils.seed import set_seed
+
+
+def get_dataset_components(dataset_name: str):
+    """Return dataloaders builder and class names for the configured dataset."""
+    if dataset_name == "isic2017":
+        from comp472_cnn.data.isic2017 import CLASS_NAMES, get_isic2017_dataloaders
+
+        return CLASS_NAMES, get_isic2017_dataloaders
+
+    if dataset_name == "ham10000":
+        from comp472_cnn.data.ham10000 import CLASS_NAMES, get_ham10000_dataloaders
+
+        return CLASS_NAMES, get_ham10000_dataloaders
+
+    raise ValueError(f"Unsupported dataset: {dataset_name}")
 
 
 def main():
@@ -21,8 +35,9 @@ def main():
     cfg = merge_config(get_default_config(), load_config(args.config))
     set_seed(cfg.get("seed", 42))
 
-    loaders = get_isic2017_dataloaders(cfg)
-    num_classes = cfg.get("model", {}).get("num_classes", 3)
+    class_names, dataloader_builder = get_dataset_components(cfg["dataset"])
+    loaders = dataloader_builder(cfg)
+    num_classes = cfg.get("model", {}).get("num_classes", len(class_names))
     model = create_model(
         name=cfg["model"]["name"],
         num_classes=num_classes,
@@ -54,7 +69,7 @@ def main():
         loaders["val"],
         cfg,
         class_weights=class_weights,
-        class_names=CLASS_NAMES,
+        class_names=class_names,
     )
     trainer.fit()
 
