@@ -35,6 +35,7 @@ def get_default_config() -> dict:
             "use_weighted_loss": True,
             "use_weighted_sampler": False,
             "val_metric": "accuracy",
+            "use_amp": False,
         },
         "image_size": 224,
         "seed": 42,

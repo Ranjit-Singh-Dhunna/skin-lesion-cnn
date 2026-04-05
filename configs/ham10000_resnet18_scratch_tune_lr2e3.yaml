@@ -1,0 +1,25 @@
+# HAM10000 ResNet-18 scratch — tuning trial (lr only)
+dataset: ham10000
+repo_root: .
+processed_dir: data/processed/ham10000
+output_dir: outputs
+model:
+  name: resnet18
+  num_classes: 7
+  pretrained: false
+  freeze_backbone: false
+training:
+  epochs: 25
+  batch_size: 32
+  lr: 0.002
+  weight_decay: 0.0001
+  scheduler_patience: 5
+  early_stopping_patience: 10
+  use_weighted_loss: true
+  use_weighted_sampler: false
+  val_metric: accuracy
+  use_amp: false
+image_size: 224
+seed: 42
+run_name: ham10000_resnet18_scratch_tune_lr2e3
+num_workers: 0

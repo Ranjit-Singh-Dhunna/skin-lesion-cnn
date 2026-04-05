@@ -47,6 +47,9 @@ class Trainer:
             self.optimizer, mode="min", factor=0.5, patience=self.scheduler_patience
         )
 
+        self.use_amp = bool(training.get("use_amp", False)) and self.device.type == "mps"
+        self.scaler = torch.amp.GradScaler("mps") if self.use_amp else None
+
         self.output_dir = Path(cfg.get("output_dir", "outputs")) / cfg.get("run_name", "run")
         ensure_dir(self.output_dir)
         self.training_log = []
@@ -61,10 +64,18 @@ class Trainer:
         for images, labels in self.train_loader:
             images, labels = images.to(self.device), labels.to(self.device)
             self.optimizer.zero_grad()
-            logits = self.model(images)
-            loss = self.criterion(logits, labels)
-            loss.backward()
-            self.optimizer.step()
+            if self.use_amp and self.scaler is not None:
+                with torch.autocast(device_type="mps", dtype=torch.float16):
+                    logits = self.model(images)
+                    loss = self.criterion(logits, labels)
+                self.scaler.scale(loss).backward()
+                self.scaler.step(self.optimizer)
+                self.scaler.update()
+            else:
+                logits = self.model(images)
+                loss = self.criterion(logits, labels)
+                loss.backward()
+                self.optimizer.step()
             total_loss += loss.item()
             pred = logits.argmax(dim=1)
             correct += (pred == labels).sum().item()
@@ -79,8 +90,13 @@ class Trainer:
         all_labels = []
         for images, labels in self.val_loader:
             images, labels = images.to(self.device), labels.to(self.device)
-            logits = self.model(images)
-            loss = self.criterion(logits, labels)
+            if self.use_amp:
+                with torch.autocast(device_type="mps", dtype=torch.float16):
+                    logits = self.model(images)
+                    loss = self.criterion(logits, labels)
+            else:
+                logits = self.model(images)
+                loss = self.criterion(logits, labels)
             total_loss += loss.item()
             all_preds.append(logits.argmax(dim=1).cpu())
             all_labels.append(labels.cpu())
