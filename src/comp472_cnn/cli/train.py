@@ -9,6 +9,7 @@ import torch
 from comp472_cnn.config.defaults import get_default_config, merge_config
 from comp472_cnn.data.isic2017 import CLASS_NAMES as ISIC_CLASS_NAMES, get_isic2017_dataloaders
 from comp472_cnn.data.derm12345 import get_derm12345_dataloaders
+from comp472_cnn.data.ham10000 import CLASS_NAMES as HAM_CLASS_NAMES, get_ham10000_dataloaders
 from comp472_cnn.models.factory import create_model
 from comp472_cnn.train.trainer import Trainer
 from comp472_cnn.utils.io import load_config
@@ -36,6 +37,9 @@ def main():
         loaders = get_derm12345_dataloaders(cfg)
         manifest = pd.read_csv(processed_dir / "manifest_train.csv")
         class_names = sorted(manifest["label_name"].unique().tolist())
+    elif dataset_name == "ham10000":
+        loaders = get_ham10000_dataloaders(cfg)
+        class_names = HAM_CLASS_NAMES
     else:
         raise ValueError(f"Unsupported dataset: {dataset_name}")
 
