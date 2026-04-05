@@ -1,0 +1,6 @@
+dataset: ham10000
+repo_root: .
+raw_dir: data/raw/ham10000
+processed_dir: data/processed/ham10000
+seed: 42
+max_samples: null
