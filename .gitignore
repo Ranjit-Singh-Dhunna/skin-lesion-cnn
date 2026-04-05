@@ -39,10 +39,9 @@ Thumbs.db
 # Logs
 *.log
 
-#outputs/
-*.pt
-*.pth
-
 # IDE
 .vscode/
 .idea/
+
+# Other
+docs/
