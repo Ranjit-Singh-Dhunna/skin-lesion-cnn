@@ -10,9 +10,11 @@ model:
   pretrained: true
   freeze_backbone: false
 training:
-  epochs: 15
-  batch_size: 128
-  lr: 0.0001
+  epochs: 2
+  batch_size: 64
+  lr: 0.001
+  max_batches_per_epoch: 3
+  max_val_batches_per_epoch: 2
   weight_decay: 0.0001
   scheduler_patience: 3
   early_stopping_patience: 6
@@ -21,4 +23,5 @@ training:
 image_size: 224
 seed: 42
 run_name: isic2019_mobilenetv2_mps
-num_workers: 8
+num_workers: 0
+force_cpu: true

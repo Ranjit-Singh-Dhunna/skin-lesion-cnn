@@ -4,6 +4,7 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 from sklearn.metrics import f1_score
+from tqdm import tqdm
 
 from comp472_cnn.eval.metrics import compute_confusion_matrix, compute_metrics
 from comp472_cnn.eval.plots import plot_confusion_matrix, plot_training_curves
@@ -19,8 +20,10 @@ class TrainerMPS:
         self.cfg = cfg
         self.class_names = class_names or ["melanoma", "seborrheic_keratosis", "nevus"]
         
-        # Explicitly prefer MPS for hardware acceleration
-        if torch.backends.mps.is_available():
+        force_cpu = cfg.get("force_cpu", False)
+        if force_cpu:
+            self.device = torch.device("cpu")
+        elif torch.backends.mps.is_available():
             self.device = torch.device("mps")
         elif torch.cuda.is_available():
             self.device = torch.device("cuda")
@@ -54,7 +57,7 @@ class TrainerMPS:
             self.optimizer, mode="min", factor=0.5, patience=self.scheduler_patience
         )
 
-        # Mixed Precision support for MPS
+        # Mixed Precision support (Avoid AMP on CPU as it can be slower/unsupported for certain ops)
         self.use_amp = training.get("use_amp", True) and self.device.type == "mps"
         self.scaler = torch.amp.GradScaler("mps") if self.use_amp else None
 
@@ -69,7 +72,12 @@ class TrainerMPS:
         total_loss = 0.0
         correct = 0
         total = 0
-        for images, labels in self.train_loader:
+        pbar = tqdm(self.train_loader, desc=f"Epoch {epoch} [Train]")
+        max_batches = self.cfg.get("training", {}).get("max_batches_per_epoch")
+        
+        for i, (images, labels) in enumerate(pbar):
+            if max_batches and i >= max_batches:
+                break
             images, labels = images.to(self.device), labels.to(self.device)
             self.optimizer.zero_grad()
 
@@ -90,6 +98,7 @@ class TrainerMPS:
             pred = logits.argmax(dim=1)
             correct += (pred == labels).sum().item()
             total += labels.size(0)
+            pbar.set_postfix({"loss": f"{loss.item():.4f}", "acc": f"{correct/total:.4f}"})
         return total_loss / len(self.train_loader), correct / total if total else 0.0
 
     @torch.no_grad()
@@ -98,7 +107,12 @@ class TrainerMPS:
         total_loss = 0.0
         all_preds = []
         all_labels = []
-        for images, labels in self.val_loader:
+        pbar = tqdm(self.val_loader, desc="Validating")
+        max_val_batches = self.cfg.get("training", {}).get("max_val_batches_per_epoch")
+        
+        for i, (images, labels) in enumerate(pbar):
+            if max_val_batches and i >= max_val_batches:
+                break
             images, labels = images.to(self.device), labels.to(self.device)
             
             # Validation can also use autocast for consistent performance
