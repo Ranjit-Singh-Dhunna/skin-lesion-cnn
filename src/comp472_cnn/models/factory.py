@@ -40,27 +40,7 @@ def create_model(
         if freeze_backbone:
             model.classifier[1].requires_grad_(True)
         return model
-
-    if name == "mobilenet_v3_small":
-        model = models.mobilenet_v3_small(weights=weights)
-        if freeze_backbone:
-            for p in model.parameters():
-                p.requires_grad = False
-        model.classifier[-1] = nn.Linear(model.classifier[-1].in_features, num_classes)
-        if freeze_backbone:
-            model.classifier[-1].requires_grad_(True)
-        return model
-
-    if name == "shufflenet_v2_x0_5":
-        model = models.shufflenet_v2_x0_5(weights=weights)
-        if freeze_backbone:
-            for p in model.parameters():
-                p.requires_grad = False
-        model.fc = nn.Linear(model.fc.in_features, num_classes)
-        if freeze_backbone:
-            model.fc.requires_grad_(True)
-        return model
-
+        
     if name == "vgg16":
         model = models.vgg16(weights=weights)
         if freeze_backbone:

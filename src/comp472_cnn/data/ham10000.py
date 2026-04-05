@@ -1,5 +1,6 @@
 """HAM10000: data preparation, dataset, and dataloaders."""
 
+import zipfile
 from pathlib import Path
 
 import pandas as pd
@@ -13,6 +14,51 @@ from comp472_cnn.utils.io import ensure_dir, save_json
 CLASS_NAMES = ["akiec", "bcc", "bkl", "df", "mel", "nv", "vasc"]
 LABEL_MAP = {name: i for i, name in enumerate(CLASS_NAMES)}
 
+# Canonical archive filenames for the two HAM10000 image parts.
+_IMAGE_ARCHIVES = [
+    "HAM10000_images_part_1.zip",
+    "HAM10000_images_part_2.zip",
+]
+
+
+def _extract_archives(raw_dir: Path) -> None:
+    """
+    Extract HAM10000 image archives into raw_dir/images/.
+
+    Looks for HAM10000_images_part_1.zip and HAM10000_images_part_2.zip under
+    raw_dir/archives/.  Extracts all .jpg members from both zips into the single
+    flat raw_dir/images/ directory.  Skips extraction if raw_dir/images/ already
+    contains .jpg files (idempotent).  Any other zip files in archives/ (e.g.
+    segmentation or ISIC2018 test archives) are silently ignored.
+    """
+    images_dir = raw_dir / "images"
+    if images_dir.exists() and next(images_dir.glob("*.jpg"), None) is not None:
+        print(f"  Skipping extraction: {images_dir} already contains images.")
+        return
+
+    archives_dir = raw_dir / "archives"
+    if not archives_dir.exists():
+        # Nothing to extract; caller will fall back to legacy path resolution.
+        return
+
+    images_dir.mkdir(parents=True, exist_ok=True)
+    for archive_name in _IMAGE_ARCHIVES:
+        zip_path = archives_dir / archive_name
+        if not zip_path.exists():
+            print(f"  Warning: expected archive not found, skipping: {zip_path}")
+            continue
+        print(f"  Extracting {zip_path.name} -> {images_dir} ...")
+        with zipfile.ZipFile(zip_path) as z:
+            for member in z.infolist():
+                if not member.filename.lower().endswith(".jpg"):
+                    continue
+                fname = Path(member.filename).name
+                dest = images_dir / fname
+                if dest.exists():
+                    continue
+                with z.open(member) as src, open(dest, "wb") as dst:
+                    dst.write(src.read())
+
 
 def _resolve_image_path(
     image_id: str,
@@ -21,13 +67,20 @@ def _resolve_image_path(
 ) -> str:
     """
     Resolve repo-relative path for a HAM10000 image.
-    Supports either the original folders or a resized/processed image folder.
+
+    Search order (new canonical layout first, legacy layouts kept for
+    backward compatibility):
+      1. images/          <- canonical: both archives extracted flat here
+      2. HAM10000_images_part_1/  <- legacy: manually extracted part 1
+      3. HAM10000_images_part_2/  <- legacy: manually extracted part 2
+      4. processed_images_dataset/processed_images  <- legacy pre-refactor layout
+      5. bare raw_dir root         <- last-resort legacy fallback
     """
     possible_subdirs = [
-        "processed_images_dataset/processed_images",
         "images",
         "HAM10000_images_part_1",
         "HAM10000_images_part_2",
+        "processed_images_dataset/processed_images",
         "",
     ]
 
@@ -42,6 +95,16 @@ def _resolve_image_path(
 def prepare_ham10000(cfg: dict) -> None:
     """
     Read HAM10000 metadata, validate image paths, and write train/val manifests.
+
+    Raw-data convention (canonical):
+        raw_dir/archives/   -- HAM10000_images_part_1.zip, HAM10000_images_part_2.zip
+        raw_dir/images/     -- extracted .jpg files (populated by this function)
+        raw_dir/labels/     -- HAM10000_metadata.csv (or extensionless)
+
+    Legacy layouts (backward-compatible; no extraction needed if images already exist):
+        raw_dir/HAM10000_images_part_1/  and  raw_dir/HAM10000_images_part_2/
+        raw_dir/processed_images_dataset/processed_images/
+        raw_dir/HAM10000_metadata[.csv|.tab]  (top-level, no labels/ subfolder)
     """
     repo_root = Path(cfg.get("repo_root", ".")).resolve()
     raw_dir = Path(cfg["raw_dir"])
@@ -54,7 +117,14 @@ def prepare_ham10000(cfg: dict) -> None:
     max_samples = cfg.get("max_samples")
     seed = cfg.get("seed", 42)
 
+    # --- 1. Extract archives if available and images not yet present ---
+    _extract_archives(raw_dir)
+
+    # --- 2. Locate metadata (canonical labels/ subdir first, then top-level) ---
+    labels_dir = raw_dir / "labels"
     metadata_candidates = [
+        labels_dir / "HAM10000_metadata.csv",
+        labels_dir / "HAM10000_metadata",
         raw_dir / "HAM10000_metadata.csv",
         raw_dir / "HAM10000_metadata.tab",
         raw_dir / "HAM10000_metadata",
@@ -66,6 +136,7 @@ def prepare_ham10000(cfg: dict) -> None:
             + ", ".join(str(path) for path in metadata_candidates)
         )
 
+    # --- 3. Build per-image rows ---
     df = pd.read_csv(metadata_csv)
     rows = []
     for _, row in df.iterrows():
@@ -82,6 +153,7 @@ def prepare_ham10000(cfg: dict) -> None:
         rows.append(
             {
                 "image_id": image_id,
+                "lesion_id": row.get("lesion_id", image_id),
                 "image_path": image_path_rel,
                 "label": LABEL_MAP[dx],
                 "label_name": dx,
@@ -89,12 +161,19 @@ def prepare_ham10000(cfg: dict) -> None:
         )
 
     manifest = pd.DataFrame(rows)
-    train_manifest, val_manifest = train_test_split(
-        manifest,
+
+    # --- 4. Lesion-id-aware stratified split ---
+    # Each lesion may have multiple images; split by lesion_id so no lesion
+    # appears in both train and val (prevents data leakage).
+    lesion_labels = manifest.groupby("lesion_id")["label"].first()
+    train_lesions, val_lesions = train_test_split(
+        lesion_labels.index,
         test_size=0.2,
-        stratify=manifest["label"],
+        stratify=lesion_labels.values,
         random_state=seed,
     )
+    train_manifest = manifest[manifest["lesion_id"].isin(train_lesions)].copy()
+    val_manifest = manifest[manifest["lesion_id"].isin(val_lesions)].copy()
 
     def apply_max_samples(manifest_df: pd.DataFrame) -> pd.DataFrame:
         if max_samples is None:
