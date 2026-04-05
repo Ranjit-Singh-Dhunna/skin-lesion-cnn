@@ -1,0 +1,8 @@
+{
+  "predicted_class": 0,
+  "predicted_prob": 0.5067838430404663,
+  "target_class": 0,
+  "architecture": "resnet18",
+  "checkpoint": "/Users/evegagnon/Documents/School/W_2026/Project/comp472-skin-lesion-cnn/outputs/isic2017_resnet18_scratch/best_model.pt",
+  "image_path": "/Users/evegagnon/Documents/School/W_2026/Project/comp472-skin-lesion-cnn/data/raw/isic2017/images/val/ISIC_0015372.jpg"
+}

@@ -28,7 +28,8 @@ def main():
     ckpt_path = Path(args.checkpoint)
     output_dir = Path(args.output_dir) if args.output_dir else ckpt_path.parent
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("mps") if torch.mps.is_available() else torch.device("cpu") # prefer MPS over CPU
+
     try:
         ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
     except TypeError:
