@@ -1,0 +1,31 @@
+dataset: isic2019
+repo_root: .
+raw_dir: /Applications/winter 2026/comp 472/datasets/ISIC
+processed_dir: data/processed/isic2019_mps
+output_dir: outputs
+metadata_file: null
+image_id_column: null
+label_column: null
+split_column: null
+val_size: 0.15
+model:
+  name: resnet18
+  num_classes: 9
+  pretrained: true
+  freeze_backbone: false
+training:
+  epochs: 15
+  batch_size: 64
+  lr: 0.0001
+  weight_decay: 0.0001
+  scheduler_patience: 3
+  early_stopping_patience: 6
+  use_weighted_loss: true
+  use_weighted_sampler: false
+  val_metric: accuracy
+  use_amp: true
+image_size: 224
+seed: 42
+run_name: isic2019_resnet18_mps
+max_samples: null
+num_workers: 8
