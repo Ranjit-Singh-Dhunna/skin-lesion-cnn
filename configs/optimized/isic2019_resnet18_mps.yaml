@@ -1,0 +1,27 @@
+# ResNet-18 on ISIC 2019 (Optimized for M2 Pro)
+dataset: isic2019
+repo_root: .
+raw_dir: "/Applications/winter 2026/comp 472/datasets/ISIC"
+processed_dir: data/processed/isic2019_mps
+output_dir: outputs
+
+model:
+  name: resnet18
+  num_classes: 9
+  pretrained: true
+  freeze_backbone: false
+
+training:
+  epochs: 15 # Reduced for pilot but enough to see convergence
+  batch_size: 64
+  lr: 0.0001 # Slightly lower for pretrained fine-tuning
+  weight_decay: 0.0001
+  scheduler_patience: 3
+  early_stopping_patience: 6
+  use_weighted_loss: true
+  use_amp: true # Managed by trainer_mps.py
+
+image_size: 224
+seed: 42
+run_name: isic2019_resnet18_mps
+num_workers: 8

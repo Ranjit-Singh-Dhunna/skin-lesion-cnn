@@ -1,0 +1,24 @@
+# MobileNetV2 on HAM10000 (Optimized for M2 Pro)
+dataset: ham10000
+repo_root: .
+raw_dir: "/Applications/winter 2026/comp 472/datasets/HAM10000"
+processed_dir: data/processed/ham10000_mps
+output_dir: outputs
+model:
+  name: mobilenetv2
+  num_classes: 7
+  pretrained: true
+  freeze_backbone: false
+training:
+  epochs: 15
+  batch_size: 128
+  lr: 0.0001
+  weight_decay: 0.0001
+  scheduler_patience: 3
+  early_stopping_patience: 6
+  use_weighted_loss: true
+  use_amp: true
+image_size: 224
+seed: 42
+run_name: ham10000_mobilenetv2_mps
+num_workers: 8
