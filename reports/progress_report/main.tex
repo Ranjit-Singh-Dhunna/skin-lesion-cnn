@@ -1,0 +1,130 @@
+\documentclass[10pt, twocolumn, letterpaper]{article}
+\usepackage{cvpr}              % CVPR style file
+\usepackage{times}
+\usepackage{epsfig}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{pgfgantt}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{dblfloatfix}
+\usepackage{placeins}
+\usepackage{cuted}
+\usepackage{float}
+\usepackage{subcaption}
+
+%\cvprfinalcopy
+
+\begin{document}
+
+\title{Skin Lesion Image Classification Using CNNs for Decision-Support Applications}
+
+
+\date{March 2026}
+\maketitle
+
+\begin{abstract}
+    
+\end{abstract}
+
+\section{Introduction}
+\subsection{Problem Statement}
+\vspace{-0.5em}
+
+% Write a section to cover the problem statement and its importance to the application field
+Skin cancer is an important medical problem because early detection can improve treatment outcomes \cite{voss2015melanoma}. However, skin lesions can be difficult to interpret without expert knowledge. Because of this, image classification systems can be useful as decision-support tools. Their purpose is not to replace dermatologists, but to help identify patterns that may require earlier medical follow-up.
+
+% What are the associated challenges with respect to the problem?
+This task is challenging for several reasons. Different types of skin lesions can look very similar in dermoscopic images. In addition, skin lesion datasets are often imbalanced, with benign classes appearing more often than malignant ones \cite{cassidy2022isicanalysis}. Image quality and appearance can also vary across datasets, which makes generalization more difficult. To address these challenges, the project uses transfer learning, image preprocessing, and class-imbalance-aware training as initial strategies.
+
+The goal of this project is to evaluate CNN-based skin lesion classification using datasets of increasing complexity. Three datasets were selected for this purpose: ISIC 2017, HAM10000, and DERM12345 \cite{isic2017,ham10000,derm12345}. The project also aims to compare different CNN architectures and evaluate them using accuracy, precision, recall, and F1-score. Later stages will include Grad-CAM and t-SNE for interpretation and feature analysis \cite{he2016resnet,simonyan2015vgg,sandler2018mobilenetv2,selvaraju2020gradcam,vandermaaten2008tsne}.
+
+A first baseline was built on ISIC 2017 using a PyTorch pipeline and a ResNet-18 transfer learning setup \cite{he2016resnet}. This provides a stable starting point before extending the same framework to more complex datasets.
+
+\section{Proposed Methodologies}
+\vspace{-0.5em}
+
+This project uses a deep learning image classification pipeline built in PyTorch. The pipeline is first validated on ISIC 2017, which is a simpler multiclass problem than HAM10000 and DERM12345 \cite{isic2017,ham10000,derm12345,cassidy2022isicanalysis}.
+
+So far, dataset preparation and preprocessing have been completed for ISIC 2017. The images were organized into training and validation splits for supervised learning. They were resized to match the selected CNN input size, and normalization was applied in the PyTorch pipeline \cite{he2016resnet,simonyan2015vgg,sandler2018mobilenetv2,deng2009imagenet}.
+
+For the initial baseline, ResNet-18 was selected and trained using transfer learning \cite{he2016resnet}. Pretrained weights were used to initialize the network, and the final classification layer was replaced to match the three ISIC 2017 classes. Transfer learning was chosen because it provides a faster and more stable starting point. Later, the study will be extended to VGG-16 and MobileNetV2 \cite{simonyan2015vgg,ekmekyapar2023mobilenet,sandler2018mobilenetv2}.
+
+Model performance is evaluated using accuracy, precision, recall, and F1-score rather than accuracy alone, since dermoscopic datasets are often imbalanced \cite{cassidy2022isicanalysis}. Later stages will also include interpretability methods such as Grad-CAM and t-SNE \cite{selvaraju2020gradcam,vandermaaten2008tsne}.
+
+\section{Attempts at Solving the Problem}
+\vspace{-0.5em}
+
+This section summarizes the work completed so far.
+
+\subsection{Dataset Preparation}
+\vspace{-0.4em}
+
+The first step was preparing the ISIC 2017 dataset for model training \cite{isic2017}. ISIC 2017 was selected as the first dataset because it contains only three classes: nevus, melanoma, and seborrheic keratosis. This makes it a suitable starting point for validating the pipeline before moving to more complex datasets \cite{isic2017,cassidy2022isicanalysis}. A preprocessing pipeline was implemented to organize the data into training and validation splits and convert the images into a format suitable for PyTorch.
+
+After preprocessing, the current ISIC 2017 experiment used 2,000 training images and 150 validation images. The training split was imbalanced, with the nevus class containing many more samples than melanoma and seborrheic keratosis. This is consistent with the class imbalance commonly found in dermoscopic datasets \cite{cassidy2022isicanalysis}. 
+
+ISIC 2017 was a practical starting point because its smaller size made it easier to test the training pipeline efficiently before extending the same framework to larger datasets.
+
+\subsection{Model Implementation}
+\vspace{-0.4em}
+
+The next step was implementing the training pipeline in PyTorch. This included loading the processed dataset, applying preprocessing transforms, initializing the model, and running training and validation loops.
+
+For the first baseline, ResNet-18 was selected and configured for transfer learning \cite{he2016resnet}. It was chosen because it is simpler and less computationally expensive than deeper CNN models, while still providing a strong pretrained architecture for image classification. The final classification layer was modified to match the three ISIC 2017 classes.
+
+To address class imbalance in the training data, weighted cross-entropy loss was used during optimization. Transfer learning was also used to improve convergence and reduce the difficulty of training a reliable model from limited medical image data.
+
+\subsection{Initial Training Experiments}
+\vspace{-0.4em}
+
+A ResNet-18 transfer learning baseline was trained on ISIC 2017 using 2,000 training images and 150 validation images. Training was set for 25 epochs, but early stopping occurred at epoch 24 after 10 epochs without validation improvement. The best validation accuracy was 73.33\%, reached at epoch 14. The best model also achieved a macro precision of 0.7000, macro recall of 0.6813, and macro F1-score of 0.6667.
+
+The training curves showed that training loss generally decreased over time, while validation accuracy improved during the first part of training and then fluctuated around a plateau. This suggests that the model was learning useful visual features from the dermoscopic images, while also showing the expected instability of a small and imbalanced validation split. Overall, this first experiment provides a working baseline that can support future comparisons across models and datasets.
+
+\section{Preliminary Results and Observations}
+\vspace{-0.5em}
+
+On ISIC 2017, the ResNet-18 transfer learning model achieved a best validation accuracy of 73.33\%. This suggests that the baseline is able to separate the three lesion classes to a reasonable extent, even with class imbalance still present in the dataset.
+
+\begin{table}[h]
+\centering
+\caption{Preliminary ISIC 2017 validation results.}
+\label{tab:isic_results}
+\setlength{\tabcolsep}{3pt}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Model & Acc. & Prec. & Rec. & F1 & Epoch \\
+\midrule
+ResNet-18 (TL) & 73.33\% & 0.7000 & 0.6813 & 0.6667 & 14 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All precision, recall, and F1 values in Table~\ref{tab:isic_results} are macro-averaged, and all results reported in this section are from the validation set only.
+
+The confusion matrix also provides useful insight into the model's behavior. The model performed best on the nevus and seborrheic keratosis classes, while melanoma remained the most difficult class. Out of 30 melanoma validation samples, only 10 were classified correctly, while the others were mostly confused with seborrheic keratosis or nevus. In contrast, 39 out of 42 seborrheic keratosis samples and 61 out of 78 nevus samples were classified correctly. This suggests that minority-class detection, especially melanoma, remains a challenge in the current setup, and that future improvements should focus on stronger imbalance handling for minority classes.
+
+Another important observation is that validation performance improved until approximately epoch 14 and then stopped improving, even though training continued. This indicates that validation performance plateaued after epoch 14, while later epochs did not improve the best result. Because of this, early stopping was useful in preventing unnecessary training after validation performance stabilized.
+
+These preliminary results confirm that the ISIC 2017 pipeline can now be used as a baseline for future experiments. They also show that accuracy alone is not sufficient to understand performance on this problem. The confusion matrix and macro metrics highlight that performance is uneven across classes, which is especially important in medical image classification tasks.
+
+\section{Future Improvements}
+\vspace{-0.5em}
+
+The next step is to extend the current baseline in several ways. First, additional architectures such as VGG-16 and MobileNetV2 will be trained and compared against the ResNet-18 baseline on ISIC 2017 \cite{simonyan2015vgg,sandler2018mobilenetv2}. This will make it possible to study differences in convergence, validation accuracy, and class-wise performance across models.
+
+Second, the same preprocessing, training, and evaluation pipeline will be adapted to the HAM10000 and DERM12345 datasets \cite{ham10000,derm12345}. These datasets are larger and more complex than ISIC 2017, so they will provide a stronger test of generalization. The observations from the current ISIC 2017 experiment, including the approximate epoch range where validation performance stabilizes, will help guide training on these larger datasets.
+
+Third, the current baseline can be improved by exploring stronger imbalance-handling methods and additional preprocessing steps. For example, weighted sampling, class-balanced losses, or image-cleaning steps such as hair removal may improve minority-class performance, especially for melanoma \cite{lee1997dullrazor,cassidy2022isicanalysis}.
+
+Finally, later stages of the project will include interpretability and feature analysis tools such as Grad-CAM and t-SNE \cite{selvaraju2020gradcam,vandermaaten2008tsne}. These methods will help visualize what the model focuses on and how lesion representations are separated in feature space. Together, these improvements will make the final study more complete and allow stronger comparisons across datasets and architectures.
+
+\newpage
+{\small
+\bibliographystyle{ieee_fullname}
+\bibliography{references}
+}
+\end{document}
