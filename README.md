@@ -19,7 +19,7 @@ architectures trained from scratch and via transfer learning.
 ---
 
 ## Datasets
-Public skin lesion datasets (e.g. ISIC, HAM10000).  
+Three public skin lesion datasets: ISIC2017, HAM10000, DERM12345.  
 Dataset links and setup instructions are provided in `data/README.md`.
 
 ---
