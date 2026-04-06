@@ -1,0 +1,476 @@
+\documentclass[10pt, twocolumn, letterpaper]{article}
+
+\usepackage{cvpr}
+\usepackage{times}
+\usepackage{epsfig}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{dblfloatfix}
+\usepackage{placeins}
+\usepackage{float}
+\usepackage{subcaption}
+
+% Uncomment the line below for the final (non-anonymous) version.
+% Also add \author{...} with group member names.
+%\cvprfinalcopy
+
+\begin{document}
+
+\title{Skin Lesion Image Classification Using CNNs\\for Decision-Support Applications}
+
+% Uncomment and fill in when \cvprfinalcopy is enabled:
+% \author{Name One \and Name Two \and Name Three \and Name Four \and Name Five \\
+%   COMP 472 Applied Artificial Intelligence\\
+%   Concordia University, Montreal, Canada}
+
+\maketitle
+
+% -----------------------------------------------------------------------
+\begin{abstract}
+Skin lesion classification is a critical task in medical image
+analysis, where early detection of melanoma can significantly improve
+patient outcomes. However, this problem remains challenging due to
+visual similarity between lesion types, class imbalance, and dataset
+variability.
+
+This project evaluates convolutional neural network (CNN) architectures,
+including ResNet, VGG, and MobileNetV2, across datasets of increasing
+complexity (ISIC~2017, HAM10000, and DERM12345). A unified PyTorch
+pipeline with standardized preprocessing, data augmentation, and
+transfer learning is used. Models are evaluated using accuracy,
+precision, recall, and F1-score, with emphasis on recall and F1-score
+for medical relevance.
+
+A baseline transfer learning model achieves 73.33\% accuracy and a
+macro F1-score of 0.6667 on ISIC~2017. Grad-CAM is applied to analyze
+model behavior and visualize the regions most influential to each
+prediction. Results highlight the impact of class imbalance and the
+difficulty of melanoma detection.
+\end{abstract}
+
+% -----------------------------------------------------------------------
+\section{Introduction}
+
+\subsection{Problem Statement}
+
+Skin cancer is an important medical problem because early detection can
+improve treatment outcomes~\cite{voss2015melanoma}. However, skin
+lesions can be difficult to interpret without expert knowledge. Because
+of this, image classification systems can be useful as decision-support
+tools. Their purpose is not to replace dermatologists, but to help
+identify patterns that may require earlier medical follow-up.
+
+This task is challenging for several reasons. Different types of skin
+lesions can look very similar in dermoscopic images. In addition, skin
+lesion datasets are often imbalanced, with benign classes appearing more
+often than malignant ones~\cite{cassidy2022isicanalysis}. Image quality
+and appearance can also vary across datasets, which makes generalization
+more difficult. To address these challenges, the project uses transfer
+learning, image preprocessing, and class-imbalance-aware training as
+initial strategies.
+
+In the literature, these challenges have been extensively explored,
+mainly through the use of convolutional neural networks. To work around
+the issue of high similarity among lesion types, researchers have used
+deep architectures like ResNet and VGG, which are excellent at
+extracting hierarchical visual features to differentiate subtle
+dermoscopic patterns. The diagnostic accuracy of these CNNs can be
+compared to that of a certified dermatologist~\cite{esteva2017}. The
+pervasive problem of class imbalance in medical datasets is mostly
+addressed at the data level using heavy spatial and color augmentations,
+and at the algorithmic level by employing class-weighted loss functions
+or focal loss to heavily penalize misclassifications of minority
+malignant classes~\cite{gessert2020}. Finally, to handle the issue of
+image variability and the general scarcity of annotated medical data,
+transfer learning has become a foundational practice. By initializing
+networks with weights pre-trained on massive, diverse datasets like
+ImageNet, models converge faster and exhibit superior generalization
+across varying clinical environments and lighting
+conditions~\cite{kassem2020,tschandl2018paper}.
+
+While modern deep learning architectures autonomously extract
+hierarchical visual features, often matching or exceeding the diagnostic
+accuracy of human experts~\cite{esteva2017}. The primary advantage of
+these Convolutional Neural Networks (CNNs), particularly when employing
+transfer learning, is their robust capacity to generalize and their
+ability to overcome the scarcity of annotated medical data by leveraging
+weights pre-trained on massive datasets~\cite{kassem2020}. Despite these
+advantages, existing deep learning solutions have notable cons. They are
+highly computationally expensive to train, require careful
+hyperparameter tuning, and are notoriously susceptible to dataset biases
+such as class imbalance~\cite{cassidy2022isicanalysis}. Furthermore,
+deep neural networks are complex models, this lack of transparency is a
+critical disadvantage in medical decision-support systems, where
+clinicians require understandable rationales for diagnostic
+predictions~\cite{vellido2020}.
+
+The goal of this project is to evaluate CNN-based skin lesion
+classification using datasets of increasing complexity. Three datasets
+were selected for this purpose: ISIC~2017, HAM10000, and
+DERM12345~\cite{isic2017,ham10000,derm12345}. The project also aims to
+compare different CNN architectures and evaluate them using accuracy,
+precision, recall, and F1-score. Grad-CAM was applied to ResNet-18 and
+MobileNetV2 on ISIC~2017 and HAM10000 for visual
+interpretability~\cite{selvaraju2020gradcam}.
+
+A first baseline was built on ISIC~2017 using a PyTorch pipeline and a
+ResNet-18 transfer learning setup~\cite{he2016resnet}. This provides a
+stable starting point before extending the same framework to more
+complex datasets.
+
+In terms of results, our evaluations demonstrate a clear, inverse
+relationship between dataset complexity and baseline model performance.
+On the low complexity ISIC~2017 dataset, lightweight architectures
+demonstrated robust performance, with MobileNetV2 (64\% accuracy)
+outperforming heavier architectures like VGG-16 when trained from
+scratch. However, as the task scaled to the highly imbalanced HAM10000
+and DERM12345 datasets, we observed a severe degradation in from-scratch
+macro averaged F1 scores.
+
+\subsection{Related Works}
+
+Skin lesion classification has been widely studied in the medical
+imaging and computer vision literature. Early approaches relied on
+hand-crafted features such as color, texture, and shape, but these
+methods struggled to capture the complex visual patterns present in
+dermoscopic images.
+
+With the rise of deep learning, convolutional neural networks (CNNs)
+have become the popular approach for skin lesion classification.
+Architectures such as ResNet and VGG are now used because of their
+ability to learn directly from raw
+images~\cite{he2016resnet,simonyan2015vgg}. More recent lightweight
+architectures such as MobileNetV2 aim to reduce computational cost while
+maintaining competitive accuracy~\cite{sandler2018mobilenetv2}.
+
+Several studies have showed how effective CNN-based approaches are on
+benchmark datasets such as HAM10000. For example, Shetty et al.\
+proposed a CNN-based classification system combined with data
+augmentation and k-fold cross-validation to improve robustness. Their
+results showed that CNN models significantly outperform traditional
+machine learning methods, achieving up to 95.18\% classification
+accuracy on HAM10000~\cite{shetty2022}.
+
+In addition, Raghavendra et al.\ introduced a deep convolutional neural
+network incorporating global average pooling and preprocessing
+techniques such as artifact removal and class balancing. Their model was
+evaluated on HAM10000 and compared against transfer learning
+architectures including ResNet50, VGG16, MobileNetV2, and DenseNet121.
+The proposed model achieved a high classification accuracy of 97.20\%,
+outperforming several state-of-the-art methods~\cite{raghavendra2023}.
+
+Despite the success of CNN-based models, recent research has explored
+alternative architectures such as Vision Transformers (ViT). Himel et
+al.\ proposed a transformer-based approach combined with segmentation
+using the Segment Anything Model (SAM) and evaluated multiple ViT
+variants on the HAM10000 dataset. Their results showed that
+transformer-based models can achieve competitive performance, with the
+best model reaching 96.15\% accuracy and improved handling of long-range
+spatial dependencies~\cite{himel2024}. This suggests that transformer
+architectures are a promising direction for future skin lesion
+classification systems.
+
+Another key limitation of deep learning models in medical applications
+is their lack of interpretability. Fiaz et al.\ proposed a hybrid deep
+learning framework combining U-Net-based segmentation with
+EfficientNet-based classification, along with Grad-CAM for visual
+explanations. Their model achieved strong performance on HAM10000, with
+classification accuracy close to 85\% and reliable segmentation results,
+while also providing interpretable heatmaps to support clinical
+decision-making~\cite{fiaz2025}.
+
+Building on these works, this project evaluates multiple CNN
+architectures across datasets of increasing complexity, while
+incorporating techniques for handling class imbalance and improving
+interpretability through Grad-CAM and feature visualization. This
+enables a more comprehensive analysis of model performance and supports
+the development of reliable decision-support systems for dermatological
+applications.
+
+% -----------------------------------------------------------------------
+\section{Methodology}
+
+\subsection{Datasets}
+
+Three publicly available dermoscopic image datasets were used in this
+study. They were selected to represent increasing levels of
+classification difficulty: a three-class problem, a seven-class problem,
+and a forty-class problem. In addition to the number of classes, the
+datasets differ in terms of class imbalance, image resolution, and
+intra-class variability. Together, these characteristics provide a
+realistic and progressively challenging evaluation setting.
+
+The ISIC~2017 Task~3 dataset contains dermoscopic images labeled into
+three classes: melanoma, seborrheic keratosis, and
+nevus~\cite{isic2017}. The official challenge split provided by the
+organizers was used directly, consisting of 2,000 training images and
+150 validation images. No challenge test-set evaluation was performed,
+as the test labels were not incorporated into this project's data
+pipeline. This dataset exhibits moderate class imbalance, with nevus
+representing 1,372 images (68.6\%), melanoma 374 (18.7\%), and
+seborrheic keratosis 254 (12.7\%). Compared to the other datasets,
+ISIC~2017 represents a low-complexity classification task due to the
+small number of classes and relatively well-separated diagnostic
+categories. Images are generally high resolution (approximately
+$1022 \times 767$ pixels) and were collected under relatively consistent
+imaging conditions.
+
+The HAM10000 dataset contains 10,015 dermoscopic images across seven
+diagnostic categories: actinic keratoses (akiec), basal cell carcinoma
+(bcc), benign keratosis (bkl), dermatofibroma (df), melanoma (mel),
+melanocytic nevi (nv), and vascular lesions
+(vasc)~\cite{ham10000}. This dataset is strongly imbalanced, with
+melanocytic nevi accounting for the majority of samples. Additionally,
+multiple images may correspond to the same underlying lesion, which
+introduces a risk of data leakage if images are split naively. To
+address this, the dataset was split at the lesion level using lesion
+identifiers, with an 80/20 stratified split to form training and
+validation sets (8,017 and 1,998 images respectively). HAM10000
+represents a moderate-complexity classification problem, as it
+introduces more classes, finer-grained distinctions between lesion
+types, and greater class imbalance. Images are provided at a fixed
+resolution of $600 \times 450$ pixels.
+
+The DERM12345 dataset contains 12,345 dermoscopic images spanning 40
+lesion subclasses organized into broader diagnostic
+categories~\cite{derm12345}. This dataset significantly increases
+classification difficulty due to both the large number of classes and
+the high degree of class imbalance. The dataset provides predefined
+training and test splits. A stratified 15\% portion of the training data
+was held out to form a validation set, resulting in 8,381 training
+images, 1,479 validation images, and 2,485 test images. Class imbalance
+is severe: the smallest class contains only 3 training samples, while
+the largest contains 3,581. In addition, images originate from multiple
+sources and exhibit variable resolutions and imaging conditions,
+increasing intra-class variability and making classification more
+challenging. As a result, DERM12345 serves as a high-complexity
+benchmark in this study.
+
+Across all datasets, class imbalance reflects the natural prevalence of
+lesion types in clinical practice, where benign lesions occur far more
+frequently than malignant or rare conditions. This makes the
+classification task more realistic, but also more difficult, as models
+must learn to correctly identify underrepresented classes. Labels in all
+datasets are derived from expert annotations, histopathological
+confirmation, and/or clinical follow-up, ensuring reliable ground truth
+for supervised learning.
+
+No cross-validation was used in any experiment. A single
+train/validation split was applied for each dataset.
+
+\begin{table}[t]
+\centering
+\caption{Dataset overview. Dashes indicate no test set was prepared.
+  $^*$Test manifest was prepared but not evaluated in this work.}
+\label{tab:datasets}
+\setlength{\tabcolsep}{3pt}
+\small
+\begin{tabular}{lrrrlp{1.9cm}}
+\toprule
+Dataset & Train & Val & Test & Cls. & Split Strategy \\
+\midrule
+ISIC 2017~\cite{isic2017}  & 2,000 & 150   & ---       &  3 & Official challenge split \\
+HAM10000~\cite{ham10000}   & 8,017 & 1,998 & ---       &  7 & Lesion-aware 80/20 strat. \\
+DERM12345~\cite{derm12345} & 8,381 & 1,479 & 2,485$^*$ & 40 & Stratified 85/15 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All images were resized to $224 \times 224$ pixels before being passed
+to any model. Pixel values were normalized using the ImageNet
+channel-wise mean [0.485, 0.456, 0.406] and standard deviation [0.229,
+0.224, 0.225]~\cite{deng2009imagenet}. During training, the following
+augmentations were applied: random horizontal flip, random vertical
+flip, random rotation by up to 20 degrees, and color jitter with
+brightness and contrast perturbation factors of 0.2. Validation images
+were only resized and normalized; no augmentation was applied. No
+additional preprocessing such as hair removal was performed.
+
+\subsection{CNN Architectures}
+
+Three CNN architectures were evaluated: ResNet-18, VGG-16, and
+MobileNetV2~\cite{he2016resnet,simonyan2015vgg,sandler2018mobilenetv2}.
+These models were selected because they differ substantially in design
+philosophy and parameter count, which allows for a comparison of
+different architectural trade-offs on the same classification tasks.
+
+ResNet-18 is an 18-layer residual network. Its skip connections allow
+gradients to bypass convolutional blocks, which stabilizes training in
+deeper networks~\cite{he2016resnet}. VGG-16 is a 16-layer network built
+from stacked $3 \times 3$ convolutional filters followed by max-pooling
+layers~\cite{simonyan2015vgg}. Its large parameter count makes it a
+useful deep baseline, at the cost of higher computational demand.
+MobileNetV2 uses inverted residual blocks with linear bottlenecks,
+resulting in a more parameter-efficient
+architecture~\cite{sandler2018mobilenetv2}. It was included to assess
+whether a compact model can match heavier architectures on dermoscopic
+classification.
+
+All three models were instantiated using torchvision. The final
+classification layer of each model was replaced with a new linear output
+layer whose size matches the number of target classes for the given
+dataset. For ResNet-18, the fully connected output layer (512 input
+features) was replaced. For VGG-16, the last linear layer in the
+classifier block (4,096 input features) was replaced. For MobileNetV2,
+the last linear layer in the classifier module (1,280 input features)
+was replaced.
+
+Two training modes were applied. In the from-scratch mode, model weights
+were randomly initialized and all parameters were trained. In the
+transfer learning mode, models were initialized with ImageNet-pretrained
+weights from torchvision~\cite{deng2009imagenet}, the backbone was
+frozen, and only the replaced classification head was trained. Nine
+from-scratch experiments were completed, covering all combinations of
+three datasets and three architectures. Two transfer learning
+experiments were also completed: ResNet-18 with a frozen backbone
+trained on ISIC~2017 and on HAM10000.
+
+\begin{table}[t]
+\centering
+\caption{CNN architecture summary. Parameter counts are computed from
+  the torchvision implementations after head replacement with 3 output
+  classes (ISIC~2017 configuration). Counts vary by less than 0.2M
+  across datasets. Transfer learning was applied to ResNet-18 on
+  ISIC~2017 and HAM10000.}
+\label{tab:architectures}
+\setlength{\tabcolsep}{3pt}
+\small
+\begin{tabular}{llccl}
+\toprule
+Model       & Type          & Params (M)        & Head Feat. & Modes \\
+\midrule
+ResNet-18   & Residual      & $\approx$11.2     & 512        & Scratch, Transfer \\
+VGG-16      & Plain CNN     & $\approx$134.3    & 4,096      & Scratch \\
+MobileNetV2 & Inv. Residual & $\approx$2.2      & 1,280      & Scratch \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Optimization Algorithm}
+
+All models were trained using the Adam
+optimizer~\cite{kingma2015adam} with a weight decay of $1 \times
+10^{-4}$. For the from-scratch experiments, the default initial learning
+rate was set to $5 \times 10^{-4}$. For the ISIC~2017 transfer run, the
+learning rate was set to $1 \times 10^{-3}$. For the HAM10000 transfer
+run, the learning rate was set to $5 \times 10^{-4}$.
+
+Class imbalance was addressed using a weighted cross-entropy loss. For
+each training run, a per-class weight equal to the inverse of that
+class's training frequency was computed and passed to the loss function,
+so that minority classes contributed proportionally more to the gradient
+updates~\cite{cassidy2022isicanalysis}. A weighted random sampler was
+also available in the codebase but was disabled in all reported
+experiments. Only the loss weighting was applied.
+
+The learning rate was adjusted during training using a
+ReduceLROnPlateau scheduler. When validation loss stopped decreasing,
+the learning rate was multiplied by a factor of 0.5, with a scheduler
+patience of 5 epochs. Training was stopped early if the best validation
+accuracy did not improve for 10 consecutive epochs. The maximum number
+of epochs was 25, the batch size was 32, and a fixed random seed of 42
+was used to ensure reproducibility.
+
+To satisfy the optimization requirement of the project, hyperparameter
+tuning was performed on one model trained from scratch. The selected
+model was ResNet-18 on the HAM10000 dataset. The learning rate was
+chosen as the hyperparameter to tune because it has a direct effect on
+convergence speed and training stability. All other training conditions
+were kept unchanged so that the effect of the learning rate could be
+compared fairly. Four learning rate values were tested: $5 \times
+10^{-4}$, $1 \times 10^{-3}$, $2 \times 10^{-3}$, and $5 \times
+10^{-3}$. Each configuration was trained independently using the same
+dataset split, architecture, preprocessing pipeline, and optimization
+settings. Model performance was compared using validation accuracy and
+macro-averaged F1-score. The results of this comparison are presented in
+the Results section.
+
+Model performance was measured on the validation set using accuracy,
+macro-averaged precision, macro-averaged recall, macro-averaged F1,
+weighted-averaged precision, weighted-averaged recall, weighted-averaged
+F1, and confusion matrices. Macro-averaged metrics are reported as the
+primary evaluation metric because they treat each class equally
+regardless of class size, which is more informative than accuracy alone
+given the class imbalance present in all three
+datasets~\cite{cassidy2022isicanalysis}. Weighted averages are also
+reported for completeness.
+
+\begin{table}[t]
+\centering
+\caption{Training hyperparameters used across experiments. The
+  HAM10000 ResNet-18 run was additionally used for learning-rate
+  tuning.}
+\label{tab:hyperparams}
+\setlength{\tabcolsep}{4pt}
+\small
+\begin{tabular}{ll}
+\toprule
+Hyperparameter                    & Value \\
+\midrule
+Optimizer                         & Adam~\cite{kingma2015adam} \\
+LR (scratch default)              & $5 \times 10^{-4}$ \\
+LR (ISIC 2017 transfer)           & $1 \times 10^{-3}$ \\
+LR (HAM10000 transfer)            & $5 \times 10^{-4}$ \\
+LR vals tested on HAM10000        & $5{\times}10^{-4}$, $1{\times}10^{-3}$,
+                                    $2{\times}10^{-3}$, $5{\times}10^{-3}$ \\
+Weight decay                      & $1 \times 10^{-4}$ \\
+Batch size                        & 32 \\
+Max epochs                        & 25 \\
+Early stopping patience           & 10 epochs \\
+Scheduler                         & ReduceLROnPlateau \\
+Scheduler factor / patience       & 0.5 / 5 epochs \\
+Loss function                     & Weighted cross-entropy \\
+Class weighting                   & Inverse training frequency \\
+Image size                        & $224 \times 224$ \\
+Normalization                     & ImageNet mean and std \\
+Random seed                       & 42 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% -----------------------------------------------------------------------
+% Results section is maintained in a separate file for modularity.
+\input{results}
+
+% -----------------------------------------------------------------------
+\section{Future Improvements}
+
+The next step is to extend the current baseline in several ways. First,
+additional architectures such as VGG-16 and MobileNetV2 will be trained
+and compared against the ResNet-18 baseline on
+ISIC~2017~\cite{sandler2018mobilenetv2,simonyan2015vgg}. This will make
+it possible to study differences in convergence, validation accuracy,
+and class-wise performance across models.
+
+Second, the same preprocessing, training, and evaluation pipeline will
+be adapted to the HAM10000 and DERM12345
+datasets~\cite{ham10000,derm12345}. These datasets are larger and more
+complex than ISIC~2017, so they will provide a stronger test of
+generalization. The observations from the current ISIC~2017 experiment,
+including the approximate epoch range where validation performance
+stabilizes, will help guide training on these larger datasets.
+
+Third, the current baseline can be improved by exploring stronger
+imbalance-handling methods and additional preprocessing steps. For
+example, weighted sampling, class-balanced losses, or image-cleaning
+steps such as hair removal may improve minority-class performance,
+especially for
+melanoma~\cite{cassidy2022isicanalysis,lee1997dullrazor}.
+
+Finally, later stages of the project will include interpretability tools
+such as Grad-CAM~\cite{selvaraju2020gradcam}. These methods will help
+visualize what the model focuses on. Together, these improvements will
+make the final study more complete and allow stronger comparisons across
+datasets and architectures.
+
+% -----------------------------------------------------------------------
+\newpage
+{\small
+\bibliographystyle{ieee_fullname}
+\bibliography{references}
+}
+
+\end{document}

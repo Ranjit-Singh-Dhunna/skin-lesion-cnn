@@ -1,0 +1,124 @@
+% results.tex
+% Section 4: Results for the COMP 472 final report.
+%
+% Evidence base: outputs from completed non-_mps training runs and Grad-CAM outputs.
+% _mps outputs are excluded throughout.
+%
+% Required packages in parent document preamble:
+%   \usepackage{booktabs}
+%   \usepackage{graphicx}
+%   \usepackage{subcaption}
+%   \usepackage{amsmath}
+%   \usepackage{placeins}   % for \FloatBarrier
+%
+% Grad-CAM image paths are relative to the location of the main .tex file
+% (reports/final_report/). Adjust \graphicspath in the parent document if needed.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Experiment Setup}
+
+Three datasets were used: ISIC 2017 (3 classes: melanoma, seborrheic keratosis, and nevus), HAM10000 (7 classes), and DERM12345 (40 classes) \cite{isic2017,ham10000,derm12345}. All three datasets are class-imbalanced, which is a known challenge in dermoscopic image analysis \cite{cassidy2022isicanalysis}. Three CNN architectures were evaluated: ResNet-18, VGG-16, and MobileNetV2 \cite{he2016resnet,simonyan2015vgg,sandler2018mobilenetv2}. Each architecture was trained from scratch on all three datasets. A transfer learning configuration was also evaluated for ResNet-18 on ISIC 2017 and HAM10000. For transfer learning, the backbone was initialized with ImageNet pretrained weights and frozen during training, so only the final classification head was updated \cite{deng2009imagenet}. No transfer learning experiments were conducted for DERM12345, VGG-16, or MobileNetV2 in this study.
+
+All runs shared the following training configuration. The Adam optimizer was used with weight decay $1 \times 10^{-4}$. The learning rate was $5 \times 10^{-4}$ for scratch runs and for the HAM10000 transfer run. The ISIC 2017 transfer run used $1 \times 10^{-3}$. A ReduceLROnPlateau scheduler reduced the learning rate by a factor of 0.5 after 5 epochs without improvement in validation loss. Training stopped early when the validation metric did not improve for 10 consecutive epochs. Weighted cross-entropy loss was applied to compensate for class imbalance. Training ran for a maximum of 25 epochs with a batch size of 32 and input images resized to $224 \times 224$ pixels. A fixed random seed of 42 was used for all experiments.
+
+Training images were augmented with random horizontal and vertical flips, rotation by up to 20 degrees, and color jitter on brightness and contrast. Validation images were only resized and normalized using ImageNet mean and standard deviation. ISIC 2017 used its official validation split. HAM10000 used a lesion-aware 80/20 stratified split, with images assigned to splits at the lesion level to prevent data leakage. DERM12345 used a random 15\% hold-out split drawn from its full labeled data for validation.
+
+Performance was evaluated using accuracy, macro-averaged precision, recall, and F1-score, and weighted-averaged F1-score. Macro F1 was used as the primary metric because it treats all classes equally regardless of sample count, which better reflects minority-class performance on imbalanced datasets \cite{cassidy2022isicanalysis}. Metrics were computed on the best-epoch checkpoint for each run.
+
+A learning rate sweep was conducted on HAM10000 using ResNet-18 trained from scratch. Four values were tested: $5 \times 10^{-4}$, $1 \times 10^{-3}$, $2 \times 10^{-3}$, and $5 \times 10^{-3}$. All other hyperparameters were held constant. This range was chosen to span approximately one order of magnitude around the baseline value to determine whether a higher learning rate could improve convergence on the seven-class imbalanced setting. No batch size sweep and no learning rate sweeps for other datasets or architectures were conducted. Grad-CAM was applied to ResNet-18 and MobileNetV2 on ISIC 2017 and HAM10000 to produce visual explanations for individual predictions \cite{selvaraju2020gradcam}.
+
+\subsection{Main Results}
+
+Table~\ref{tab:main_results} reports validation accuracy, macro F1, and weighted F1 for all eleven completed experiments. Transfer learning improved ResNet-18 performance on both ISIC 2017 and HAM10000. On ISIC 2017, the transfer model achieved a macro F1 of 0.667 compared to 0.483 for the scratch version. On HAM10000, the transfer model reached a macro F1 of 0.488 versus 0.468 for scratch. The gap is smaller on HAM10000, where the seven-class setting and class imbalance leave less margin for improvement from pretraining alone.
+
+\begin{table}[t]
+\centering
+\caption{Validation results for all completed experiments. $\dagger$~transfer learning with a frozen ImageNet pretrained backbone; all others trained from scratch. F1$_\text{mac}$: macro-averaged F1; F1$_\text{wt}$: weighted-averaged F1. Best macro F1 per dataset is in \textbf{bold}.}
+\label{tab:main_results}
+\setlength{\tabcolsep}{4pt}
+\small
+\begin{tabular}{llccc}
+\toprule
+Dataset     & Model               & Acc.  & F1$_\text{mac}$ & F1$_\text{wt}$ \\
+\midrule
+ISIC 2017   & ResNet-18           & 0.653 & 0.483           & 0.590 \\
+            & ResNet-18$^\dagger$ & 0.733 & \textbf{0.667}  & 0.719 \\
+            & MobileNetV2         & 0.640 & 0.589           & 0.639 \\
+            & VGG-16              & 0.520 & 0.228           & 0.356 \\
+\midrule
+HAM10000    & ResNet-18           & 0.664 & 0.468           & 0.687 \\
+            & ResNet-18$^\dagger$ & 0.681 & \textbf{0.488}  & 0.707 \\
+            & MobileNetV2         & 0.683 & 0.446           & 0.703 \\
+            & VGG-16              & 0.670 & 0.115           & 0.537 \\
+\midrule
+DERM12345   & ResNet-18           & 0.286 & \textbf{0.235}  & 0.324 \\
+            & MobileNetV2         & 0.229 & 0.173           & 0.280 \\
+            & VGG-16              & 0.427 & 0.015           & 0.256 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+VGG-16 from scratch performed poorly on all three datasets. Its macro F1 was 0.228 on ISIC 2017, 0.115 on HAM10000, and 0.015 on DERM12345. On HAM10000, VGG-16 reached 67.0\% accuracy despite a macro F1 of only 0.115. This pattern is consistent with a model that collapses toward predicting the dominant class, since accuracy on imbalanced data can remain high even without learning minority classes. VGG-16 has substantially more parameters than ResNet-18 or MobileNetV2. Training it from scratch without pretrained weights may contribute to this behavior, though the exact cause was not investigated in this study.
+
+MobileNetV2 from scratch was competitive on ISIC 2017 and HAM10000. On ISIC 2017, its macro F1 of 0.589 exceeded the ResNet-18 scratch result of 0.483. On HAM10000, MobileNetV2 reached the highest accuracy at 0.683, though its macro F1 of 0.446 was lower than the ResNet-18 transfer result of 0.488. On DERM12345, ResNet-18 scratch outperformed MobileNetV2 scratch in macro F1 (0.235 versus 0.173).
+
+Performance decreased as the number of classes increased. The best macro F1 was 0.667 on ISIC 2017 (3 classes), 0.488 on HAM10000 (7 classes), and 0.235 on DERM12345 (40 classes). This pattern reflects the increased difficulty of distinguishing a larger number of fine-grained categories under class imbalance.
+
+A direct quantitative comparison with prior published results on these datasets was not conducted in this study.
+
+Figure~\ref{fig:gradcam} shows Grad-CAM overlay examples for ResNet-18 (scratch) and MobileNetV2 (scratch) on one image from ISIC 2017 and one from HAM10000. For image ISIC\_0015372 from ISIC 2017, both models assigned the highest probability to the melanoma class. For image ISIC\_0024306 from HAM10000, both models predicted the nevus class with confidence above 99.7\%. In both cases the activation maps appear to concentrate on the lesion region rather than background skin, which is consistent with the models attending to relevant image areas \cite{selvaraju2020gradcam}. Grad-CAM was not applied to VGG-16 or to DERM12345 in this study.
+
+\begin{figure*}[t]
+\centering
+\begin{subfigure}[b]{0.24\textwidth}
+  \includegraphics[width=\linewidth]{../../outputs/gradcam_isic2017/resnet18/ISIC_0015372_overlay.png}
+  \caption{ISIC 2017, ResNet-18}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.24\textwidth}
+  \includegraphics[width=\linewidth]{../../outputs/gradcam_isic2017/mobilenet_v2/ISIC_0015372_overlay.png}
+  \caption{ISIC 2017, MobileNetV2}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.24\textwidth}
+  \includegraphics[width=\linewidth]{../../outputs/gradcam_ham10000/resnet18/ISIC_0024306_overlay.png}
+  \caption{HAM10000, ResNet-18}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.24\textwidth}
+  \includegraphics[width=\linewidth]{../../outputs/gradcam_ham10000/mobilenet_v2/ISIC_0024306_overlay.png}
+  \caption{HAM10000, MobileNetV2}
+\end{subfigure}
+\caption{Grad-CAM overlays for ResNet-18 (scratch) and MobileNetV2 (scratch). (a) and (b): image ISIC\_0015372 from ISIC 2017; both models predict melanoma. (c) and (d): image ISIC\_0024306 from HAM10000; both models predict nevus with confidence above 99.7\%. Highlighted regions indicate the areas most influential to each prediction \cite{selvaraju2020gradcam}.}
+\label{fig:gradcam}
+\end{figure*}
+
+\FloatBarrier
+
+\subsection{Ablative Study}
+
+The ablative study focuses on the effect of learning rate on HAM10000 using ResNet-18 trained from scratch. Four values were tested: $5 \times 10^{-4}$, $1 \times 10^{-3}$, $2 \times 10^{-3}$, and $5 \times 10^{-3}$. All other hyperparameters were kept at the values described in the Experiment Setup subsection. Table~\ref{tab:lr_ablation} reports the results for all four completed trials.
+
+\begin{table}[t]
+\centering
+\caption{Learning rate ablation on HAM10000 with ResNet-18 (scratch). All other hyperparameters are fixed: batch size 32, weight decay $10^{-4}$, early stopping patience 10, max 25 epochs. Best macro F1 is in \textbf{bold}.}
+\label{tab:lr_ablation}
+\setlength{\tabcolsep}{5pt}
+\small
+\begin{tabular}{cccc}
+\toprule
+Learning Rate      & Acc.  & F1$_\text{mac}$ & F1$_\text{wt}$ \\
+\midrule
+$5 \times 10^{-4}$ & 0.664 & \textbf{0.468}  & 0.687 \\
+$1 \times 10^{-3}$ & 0.667 & 0.388           & 0.681 \\
+$2 \times 10^{-3}$ & 0.664 & 0.450           & 0.690 \\
+$5 \times 10^{-3}$ & 0.671 & 0.396           & 0.684 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Validation accuracy varied narrowly across the four conditions, ranging from 0.664 to 0.671. Macro F1 was more sensitive to the learning rate. The lowest value of $5 \times 10^{-4}$ produced the highest macro F1 at 0.468. Increasing the learning rate to $1 \times 10^{-3}$ reduced macro F1 to 0.388, and further increases did not recover this performance: at $2 \times 10^{-3}$ macro F1 was 0.450, and at $5 \times 10^{-3}$ it was 0.396. Weighted F1 varied less across conditions and reached its highest value of 0.690 at $2 \times 10^{-3}$. These results suggest that a smaller learning rate better preserves minority-class signal in this imbalanced seven-class setting, even when overall accuracy differences are small.
+
+No batch size sweep was conducted in this study. All experiments used a fixed batch size of 32. No learning rate sweeps were run for ISIC 2017, DERM12345, VGG-16, or MobileNetV2. These experiments were not conducted in this study.

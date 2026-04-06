@@ -1,0 +1,31 @@
+dataset: ham10000
+repo_root: .
+raw_dir: data/raw/isic2017
+processed_dir: data/sample_test_100
+output_dir: outputs
+metadata_file: null
+image_id_column: null
+label_column: null
+split_column: null
+val_size: 0.15
+model:
+  name: resnet18
+  num_classes: 7
+  pretrained: true
+  freeze_backbone: true
+training:
+  epochs: 2
+  batch_size: 8
+  lr: 0.001
+  weight_decay: 0.0001
+  scheduler_patience: 1
+  early_stopping_patience: 3
+  use_weighted_loss: true
+  use_weighted_sampler: false
+  val_metric: accuracy
+  use_amp: false
+image_size: 224
+seed: 42
+run_name: sample_test_100
+max_samples: null
+num_workers: 0

@@ -12,6 +12,9 @@ venv/
 # Data (DO NOT COMMIT)
 data/raw/
 data/processed/
+data/sample_test_100/
+data/sample_submission_*/
+artifacts/
 
 # Experiments & outputs
 experiments/
